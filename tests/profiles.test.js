@@ -35,8 +35,8 @@ function playOut(sess, humanLevel = "Expert", seed = 1) {
 }
 
 test("achievement list is complete", () => {
-  assert.equal(ACHIEVEMENTS.length, 94);
-  assert.equal(ACHIEVEMENTS.reduce((t, a) => t + a.tiers.length, 0), 342);
+  assert.equal(ACHIEVEMENTS.length, 96);
+  assert.equal(ACHIEVEMENTS.reduce((t, a) => t + a.tiers.length, 0), 348);
   assert.ok(BY_ID.goat && BY_ID.aces_high && !BY_ID.all_fours);
 });
 
