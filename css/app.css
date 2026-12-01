@@ -325,3 +325,21 @@ details.install li.here { color: #1b1b1b; }
 .howto-pages .howto-page { cursor: zoom-in; }
 .howto-pages.zoomed { width: 200%; }
 .howto-pages.zoomed .howto-page { cursor: zoom-out; }
+
+/* ---------- Desktop computers only (mouse + big screen): roomier Achievements and Stats windows ---------- */
+@media (hover: hover) and (pointer: fine) and (min-width: 1100px) and (min-height: 700px) {
+  .win.ach-win { width: min(1240px, 92vw) !important; height: 90vh; max-height: 90vh; }
+  .win.ach-win .win-body { flex: 1; display: flex; flex-direction: column; font-size: 15px; }
+  .win.ach-win .ach-list { flex: 1; max-height: none; min-height: 0; }
+  .win.ach-win .ach-row { padding: 10px 16px; gap: 18px; }
+  .win.ach-win .ach-name { font-size: 16px; }
+  .win.ach-win .ach-desc { font-size: 14px; }
+  .win.ach-win .ach-prog { width: 210px; font-size: 13px; }
+  .win.ach-win .ach-pips .pip { width: 48px; }
+  .win.ach-win .ach-pips small { font-size: 11.5px; }
+  .win.stats-win { width: min(1560px, 95vw) !important; height: 90vh; max-height: 90vh; }
+  .win.stats-win .win-body { flex: 1; display: flex; flex-direction: column; }
+  .win.stats-win .scroll-x { flex: 1; max-height: none; min-height: 0; }
+  .win.stats-win table.stats { font-size: 15px; }
+  .win.stats-win table.stats th, .win.stats-win table.stats td { padding: 6px 12px; }
+}

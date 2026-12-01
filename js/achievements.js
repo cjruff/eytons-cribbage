@@ -1,4 +1,4 @@
-// Achievements (ported from achievements.py): 71 achievements, 188 medals.
+// Achievements (ported from achievements.py).
 // The saved data uses the same layout as the Python achievements.json.
 // Code: (c) Corey J Ruff
 import { RANK, VAL, sameRankTail } from "./cards.js";
@@ -26,14 +26,14 @@ const A = (...args) => new Achievement(...args);
 
 export const ACHIEVEMENTS = [
   A("first_victory", "First Victory", W, "Win your first game", "wins", [1], "Bronze", ""),
-  A("hang_of_it", "Getting the Hang of It", W, "Win 10 games", "wins", [10], "Bronze", ""),
-  A("regular", "Cribbage Regular", W, "Win 50 games", "wins", [50], "Silver", ""),
-  A("veteran", "Cribbage Veteran", W, "Win 100 games", "wins", [100], "Gold", ""),
-  A("addict", "Cribbage Addict", W, "Win 500 games", "wins", [500], "Platinum", ""),
-  A("legend", "Cribbage Legend", W, "Win 1,000 games", "wins", [1000], "Platinum", ""),
-  A("undefeated", "Undefeated", W, "Win 5 games in a row", "best_win_streak", [5], "Silver", ""),
-  A("winning_streak", "Winning Streak", W, "Win 10 games in a row", "best_win_streak", [10], "Gold", ""),
-  A("dominator", "Dominator", W, "Win 25 games in a row", "best_win_streak", [25], "Platinum", ""),
+  A("hang_of_it", "Getting the Hang of It", W, "Win 10 games", "wins", [10], "Diamond", ""),
+  A("regular", "Cribbage Regular", W, "Win 50 games", "wins", [50], "Diamond", ""),
+  A("veteran", "Cribbage Veteran", W, "Win 100 games", "wins", [100], "Diamond", ""),
+  A("addict", "Cribbage Addict", W, "Win 500 games", "wins", [500], "Diamond", ""),
+  A("legend", "Cribbage Legend", W, "Win 1,000 games", "wins", [1000], "Diamond", ""),
+  A("undefeated", "Undefeated", W, "Win 5 games in a row", "best_win_streak", [5], "Diamond", ""),
+  A("winning_streak", "Winning Streak", W, "Win 10 games in a row", "best_win_streak", [10], "Diamond", ""),
+  A("dominator", "Dominator", W, "Win 25 games in a row", "best_win_streak", [25], "Diamond", ""),
   A("comeback_kid", "Comeback Kid", W, "Win after trailing by 30+ points", "comebacks", [1, 3, 10, 25, 50], null, "Silver = The Comeback Tour"),
   A("photo_finish", "Photo Finish", W, "Win by 5 points or fewer", "win_by_5", [1, 10, 25, 50, 100], null, ""),
   A("no_mercy", "No Mercy", W, "Win by 40+ points", "win_by_40", [1, 5, 10, 25, 50], null, ""),
@@ -41,13 +41,13 @@ export const ACHIEVEMENTS = [
   A("demoralizer", "Demoralizer", W, "Win after an opponent led you by more than 5 points with 105+ of their own", "demoralizer", [1, 25, 50, 100, 250], null, ""),
   A("run_forrest", "Run Forrest, Run!", W, "Have more than 30 points once the first hand has been counted", "run_forrest", [1, 2, 3, 4, 5], null, ""),
   A("heres_your_quarter", "Here's Your Quarter", W, "Beat Grandma", "beat_grandma", [1, 25, 50, 100, 250], null, ""),
-  A("skunked", "Skunked!", S, "Skunk an opponent", "skunks", [1], "Bronze", ""),
-  A("double_skunked", "Double Skunked!", S, "Double skunk an opponent", "double_skunks", [1], "Silver", ""),
-  A("skunk_differently", "Double Skunk Differently", S, "Skunk both opponents in the same 3-player game", "skunk_both", [1], "Gold", ""),
+  A("skunked", "Skunked!", S, "Skunk an opponent", "skunks", [1], "Diamond", ""),
+  A("double_skunked", "Double Skunked!", S, "Double skunk an opponent", "double_skunks", [1], "Diamond", ""),
+  A("skunk_differently", "Double Skunk Differently", S, "Skunk both opponents in the same 3-player game", "skunk_both", [1], "Diamond", ""),
   A("skunk_master", "Skunk Master", S, "Skunk opponents (double skunks count too)", "skunks", [10, 25, 50, 100, 250], null, "Gold = Public Humiliation, Platinum = The Executioner"),
   A("double_trouble", "Double Trouble", S, "Double skunk opponents", "double_skunks", [10, 25, 50, 100, 250], null, ""),
   A("lockdown", "Lockdown", S, "Win without letting any opponent reach 100", "lockdowns", [1, 10, 25, 50, 100], null, ""),
-  A("clean_sweep", "Clean Sweep", S, "Win 3 games in a row by skunk", "best_skunk_streak", [3], "Gold", ""),
+  A("clean_sweep", "Clean Sweep", S, "Win 3 games in a row by skunk", "best_skunk_streak", [3], "Diamond", ""),
   A("smell_bad", "You Smell Bad", S, "Get skunked by an opponent (double skunks count too)", "skunked_count", [1, 25, 50, 100, 250], null, ""),
   A("smell_really_bad", "You Smell Really, Really Bad", S, "Get double skunked", "double_skunked_count", [1, 2, 3, 4, 5], null, ""),
   A("almost_didnt_suck", "You Almost Didn't Suck", S, "Get skunked with exactly 90 points", "skunked_90", [1, 2, 3, 4, 5], null, ""),
@@ -55,15 +55,15 @@ export const ACHIEVEMENTS = [
   A("double_digits", "Double Digits", H, "Score 16+ points in one hand", "hands_16", [1, 5, 25, 100, 250], null, ""),
   A("big_kahuna", "Big Kahuna", H, "Score 20+ points in one hand", "hands_20", [1, 3, 10, 25, 50], null, ""),
   A("monster_hand", "Monster Hand", H, "Score 24+ points in one hand", "hands_24", [1, 2, 5, 10, 25], null, ""),
-  A("perfect_29", "The Perfect 29", H, "Score a 29-point hand", "hands_29", [1, 2, 3, 5, 10], null, ""),
+  A("perfect_29", "The Perfect 29", H, "Score a 29-point hand", "hands_29", [1], "Diamond", ""),
   A("almost_perfect", "Almost Perfect", H, "Score a 28-point hand", "hands_28", [1, 2, 3, 5, 10], null, ""),
   A("fifteen_fanatic", "Fifteen Fanatic", H, "Score 10+ points from fifteens in one hand", "hands_fifteens10", [1, 10, 25, 50, 100], null, ""),
   A("run_wild", "Run Wild", H, "Score 12+ points from runs in one hand", "hands_runs12", [1, 5, 15, 30, 50], null, ""),
   A("double_play", "Double Play", H, "Score 12+ in both your hand and your crib in one deal", "double_plays", [1, 3, 10, 25, 50], null, ""),
   A("loneliest", "One Is the Loneliest Number", H, "Score exactly 1 point in your hand or crib", "one_point", [1, 25, 50, 100, 250], null, ""),
-  A("crib_starter", "Crib Starter", C, "Score points in your crib", "cribs_scored", [1], "Bronze", ""),
-  A("crib_collector", "Crib Collector", C, "Score 100 cribs", "cribs_scored", [100], "Silver", ""),
-  A("crib_master", "Crib Master", C, "Score 500 cribs", "cribs_scored", [500], "Gold", ""),
+  A("crib_starter", "Crib Starter", C, "Score points in your crib", "cribs_scored", [1], "Diamond", ""),
+  A("crib_collector", "Crib Collector", C, "Score 100 cribs", "cribs_scored", [100], "Diamond", ""),
+  A("crib_master", "Crib Master", C, "Score 500 cribs", "cribs_scored", [500], "Diamond", ""),
   A("crib_jackpot", "Crib Jackpot", C, "Score a 20+ point crib", "cribs_20", [1, 3, 5, 10, 25], null, ""),
   A("crib_monster", "Crib Monster", C, "Score a 24+ point crib", "cribs_24", [1, 2, 3, 5, 10], null, ""),
   A("generous_opponent", "Generous Opponent", C, "Receive a crib worth 15+ points", "cribs_15", [1, 5, 15, 30, 50], null, ""),
@@ -72,7 +72,7 @@ export const ACHIEVEMENTS = [
   A("ballsy", "Ballsy Move", C, "Put a 5 in someone else's crib", "ballsy", [1, 25, 50, 100, 250], null, ""),
   A("death_wish", "Death Wish", C, "Put a pair of 5s in someone else's crib", "death_wish", [1, 25, 50, 100, 250], null, ""),
   A("stocking_pond", "Stocking the Pond", C, "Put a pair of 5s in your own crib", "stocking_pond", [1, 25, 50, 100, 250], null, ""),
-  A("first_blood", "First Blood", P, "Peg your first point", "peg_points", [1], "Bronze", ""),
+  A("first_blood", "First Blood", P, "Peg your first point", "peg_points", [1], "Diamond", ""),
   A("fifteen_two", "Fifteen Two", P, "Peg a count of 15", "peg_fifteens", [1, 50, 250, 1000, 2500], null, ""),
   A("fifteen_four", "Fifteen Four", P, "Peg 15 for 4 (fifteen plus a pair)", "peg_fifteen_fours", [1, 5, 25, 50, 100], null, ""),
   A("pair_royal", "Pair Royal", P, "Peg 6 for three of a kind", "peg_pair_royals", [1, 5, 25, 50, 100], null, ""),
@@ -89,6 +89,9 @@ export const ACHIEVEMENTS = [
   A("pass_go", "Do Pass Go! Do Collect $200", P, "Win the game with a Go point", "win_go", [1, 25, 50, 100, 250], null, ""),
   A("low_rider", "Low Rider", P, "Cut an Ace to win the deal", "low_rider", [1, 25, 50, 100, 250], null, ""),
   A("good_start", "Off to a Good Start", P, "Peg 6+ points in the first play of the game", "good_start", [1, 25, 50, 100, 250], null, ""),
+  A("go_ahead", "Go Ahead Without Me", P, "Peg nothing in the first play of the game while an opponent pegs 6+", "go_ahead", [1, 5, 10, 25, 50], null, ""),
+  A("eat_my_dust", "Eat My Dust", P, "Peg 6+ in the first play of the game while your opponents peg nothing", "eat_my_dust", [1, 5, 10, 25, 50], null, ""),
+  A("two_pump_chump", "2 Pump Chump", P, "Play all your cards in a hand's play while your opponents play only one card each", "two_pump_chump", [1, 25, 50, 100, 250], null, ""),
   A("wait_here", "I'll Wait Here", P, "Peg nothing in a hand's play while an opponent pegs 7+", "wait_here", [1, 25, 50, 100, 250], null, ""),
   A("wait_there", "You Wait There", P, "Peg 7+ in a hand's play while your opponents peg nothing", "wait_there", [1, 25, 50, 100, 250], null, ""),
   A("fast_game", "Gonna Be a Fast Game", P, "You and your opponents peg 16+ points between you in one hand's play", "fast_game", [1, 25, 50, 100, 250], null, ""),
@@ -97,28 +100,27 @@ export const ACHIEVEMENTS = [
   A("his_heels", "His Heels!", D, "Score 2 for His Heels", "heels", [1, 10, 25, 50, 100], null, "Silver = Jack of All Trades"),
   A("jackpot", "Jackpot", D, "The starter turns your hand into 20+ (adding 10+ itself)", "jackpots", [1, 3, 10, 25, 50], null, ""),
   A("dealers_delight", "Dealer's Delight", D, "Score 20+ in hand + crib in one deal as dealer", "dealer_20", [1, 10, 25, 50, 100], null, ""),
-  A("bad_luck_brian", "Bad Luck Brian", D, "Score zero in both your hand and your crib in the same deal", "zero_both", [1], "Bronze", ""),
-  A("lucky_seven", "Lucky Seven", D, "Seven 10+ point hands in a row", "best_ten_streak", [7], "Gold", ""),
-  A("easy_street", "Easy Street", L, "Win 10 games on Easy", "wins_Easy", [10], "Bronze", ""),
-  A("intermediate", "Intermediate Player", L, "Win 25 games on Medium", "wins_Medium", [25], "Silver", ""),
-  A("hard_knocks", "Hard Knocks", L, "Win 25 games on Hard", "wins_Hard", [25], "Gold", ""),
-  A("expert_witness", "Expert Witness", L, "Win 50 games on Expert", "wins_Expert", [50], "Gold", ""),
-  A("master_board", "Master of the Board", L, "Win 100 games on Expert", "wins_Expert", [100], "Platinum", ""),
-  A("hardly_fair", "Hardly Fair", L, "Skunk the computer 10 times on Hard", "hard_skunks", [10], "Gold", ""),
-  A("against_all_odds", "Against All Odds", L, "Win after trailing by 50+ points on Expert", "expert_comebacks50", [1], "Platinum", ""),
-  A("iron_man", "Iron Man", L, "Win 10 Expert games in a row", "best_expert_streak", [10], "Platinum", ""),
-  A("karma", "Cribbage Karma", X, "Get skunked the game right after you skunk someone", "karma", [1], "Bronze", ""),
+  A("bad_luck_brian", "Bad Luck Brian", D, "Score zero in both your hand and your crib in the same deal", "zero_both", [1], "Diamond", ""),
+  A("lucky_seven", "Lucky Seven", D, "Seven 10+ point hands in a row", "best_ten_streak", [7], "Diamond", ""),
+  A("easy_street", "Easy Street", L, "Win 10 games on Easy", "wins_Easy", [10], "Diamond", ""),
+  A("intermediate", "Intermediate Player", L, "Win 25 games on Medium", "wins_Medium", [25], "Diamond", ""),
+  A("hard_knocks", "Hard Knocks", L, "Win 25 games on Hard", "wins_Hard", [25], "Diamond", ""),
+  A("expert_witness", "Expert Witness", L, "Win 50 games on Expert", "wins_Expert", [50], "Diamond", ""),
+  A("master_board", "Master of the Board", L, "Win 100 games on Expert", "wins_Expert", [100], "Diamond", ""),
+  A("hardly_fair", "Hardly Fair", L, "Skunk the computer 10 times on Hard", "hard_skunks", [10], "Diamond", ""),
+  A("against_all_odds", "Against All Odds", L, "Win after trailing by 50+ points on Expert", "expert_comebacks50", [1], "Diamond", ""),
+  A("iron_man", "Iron Man", L, "Win 10 Expert games in a row", "best_expert_streak", [10], "Diamond", ""),
+  A("karma", "Cribbage Karma", X, "Get skunked the game right after you skunk someone", "karma", [1], "Diamond", ""),
   A("goat", "Beaten by the G.O.A.T.", X, "Lose to Corey", "lost_to_corey", [1, 25, 50, 100, 250], null, ""),
   A("long_game", "The Long Game", X, "Play games to the finish", "games_played", [100, 250, 500, 1000, 2500], null, ""),
-  A("not_my_day", "Not My Day", X, "Lose 5 games in a row", "best_loss_streak", [5], "Bronze", ""),
+  A("not_my_day", "Not My Day", X, "Lose 5 games in a row", "best_loss_streak", [5], "Diamond", ""),
   A("nobs", "One for His Nobs", X, "Score His Nobs", "nobs", [25, 50, 100, 250, 500], null, ""),
-  A("win_nobs_cut", "Win for His Nobs", X, "Win the game with the Jack turned on the cut (His Heels)", "win_heels", [1], "Gold", ""),
-  A("aces_high", "Aces High", X, "Hold all four Aces in your hand or your crib (not counting the starter)", "four_aces", [1], "Gold", ""),
+  A("win_nobs_cut", "Win for His Nobs", X, "Win the game with the Jack turned on the cut (His Heels)", "win_heels", [1], "Diamond", ""),
+  A("aces_high", "Aces High", X, "Hold all four Aces in your hand or your crib (not counting the starter)", "four_aces", [1], "Diamond", ""),
   A("devils_play", "The Devil's Play", X, "6-6-6 is played in a row during the play (by anyone)", "devils_play", [1, 10, 25, 50, 100], null, ""),
   A("lemmy", "R.I.P. Lemmy", X, "The Ace of Spades is turned as the starter", "ace_spades_starter", [1, 5, 10, 25, 50], null, ""),
-  A("agony", "The Unthinkable", X, "Lose by exactly 1 point, with 120 points yourself", "agony", [1], "Bronze", ""),
+  A("agony", "The Unthinkable", X, "Lose by exactly 1 point, with 120 points yourself", "agony", [1], "Diamond", ""),
   A("down_to_wire", "Ha, Ha... Suck it!", X, "Win by exactly 1 point, leaving your opponent on 120", "win_by_1", [1, 3, 5, 10, 25], null, ""),
-  A("go_ahead", "Go Ahead Without Me", X, "Peg nothing in the first play of the game while an opponent pegs 6+", "go_ahead", [1, 5, 10, 25, 50], null, ""),
 ];
 export const BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
 
@@ -155,7 +157,7 @@ export class AchievementTracker {
   inc(key, n = 1) { this.m[key] = (this.m[key] || 0) + n; }
   best(key, v) { this.m[key] = Math.max(this.m[key] || 0, v); }
   value(a) { return this.m[a.metric] || 0; }
-  tiersReached(a) { return (this.data.unlocked[a.id] || {}).tier || 0; }
+  tiersReached(a) { return Math.min((this.data.unlocked[a.id] || {}).tier || 0, a.tiers.length); }
   save() { if (this.onSave) this.onSave(this.data); }
   reset() { this.data = { metrics: {}, unlocked: {}, state: {} }; this.pending = []; this.newThisGame = []; this.save(); }
   popPending() { const out = this.pending; this.pending = []; return out; }
@@ -200,7 +202,7 @@ export class AchievementTracker {
     this.game.rounds += 1;
     // Run Forrest, Run!: more than 30 once the first hand (play, hand and crib) has been counted
     if (this.game.rounds === 2 && e.players[e.human].score > 30) this.inc("run_forrest");
-    this.round = { hand: null, crib: null, heels: 0, peg: e.players.map(() => 0), go: false, chain: 0, chainWho: new Set(), chainCounted: false };
+    this.round = { hand: null, crib: null, heels: 0, peg: e.players.map(() => 0), played: e.players.map(() => 0), go: false, chain: 0, chainWho: new Set(), chainCounted: false };
   }
 
   /** Cut for deal decided: Low Rider = you cut an Ace and won the deal. */
@@ -220,8 +222,13 @@ export class AchievementTracker {
     const best = Math.max(...others);
     if (this.game.rounds === 1) {
       if (me >= 6) this.inc("good_start");
-      if (me === 0 && best >= 6) this.inc("go_ahead");
+      if (me === 0 && best >= 6) this.inc("go_ahead");                       // Go Ahead Without Me
+      if (me >= 6 && others.every((v) => v === 0)) this.inc("eat_my_dust");   // Eat My Dust (the opposite)
     }
+    // 2 Pump Chump: you laid every card you kept, each opponent got only one down (or none)
+    const played = r.played || [];
+    const mine = (e.players[e.human].kept || []).length;
+    if (mine && (played[e.human] || 0) >= mine && played.every((n, i) => i === e.human || (n || 0) <= 1)) this.inc("two_pump_chump");
     if (me === 0 && best >= 7) this.inc("wait_here");
     if (me >= 7 && others.every((v) => v === 0)) this.inc("wait_there");
     if (r.peg.reduce((t, v) => t + v, 0) >= 16) this.inc("fast_game");       // Gonna Be a Fast Game
@@ -244,6 +251,7 @@ export class AchievementTracker {
   }
 
   _ev_play(e, { pi, card, prev, seq, count, pts, reasons }) {
+    if (this.round.played) this.round.played[pi] += 1;
     if (RANK[card] === 6 && seq && sameRankTail(seq) === 3) this.inc("devils_play");     // The Devil's Play
     this._baton(e, pi, prev, reasons);
     if (pi !== e.human) return;

@@ -366,7 +366,7 @@ export function statsWindow(app) {
     if (await confirmBox("Reset statistics", "Erase ALL lifetime statistics?\nThis cannot be undone.")) { stats.reset(); fill(); app.changed(); }
     return false;
   };
-  openWindow({ title: `Lifetime Statistics - ${app.playerName()}`, width: "min(1180px, 96vw)", cls: "tall.green", body,
+  openWindow({ title: `Lifetime Statistics - ${app.playerName()}`, width: "min(1180px, 96vw)", cls: "tall.green.stats-win", body,
     buttons: [["Reset stats...", reset, false, true], ["Export stats", () => { exportStats(app); return false; }], ["Close", null, true]] });
 }
 
@@ -423,7 +423,7 @@ export function achievementsWindow(app, highlight = []) {
     if (await confirmBox("Reset achievements", "Erase ALL achievement progress?\nThis cannot be undone.")) { tracker.reset(); draw(); }
     return false;
   };
-  openWindow({ title: `Achievements - ${app.playerName()}`, width: "min(900px, 96vw)", cls: "tall.green",
+  openWindow({ title: `Achievements - ${app.playerName()}`, width: "min(900px, 96vw)", cls: "tall.green.ach-win",
     body: [h("div.row", {}, summary, h("span", { style: { marginLeft: "auto" } }, "Show: "), show), list],
     buttons: [["Reset achievements...", reset, false, true], ["Export achievements", () => { exportAchievements(app); return false; }], ["Close", null, true]] });
 }
@@ -602,7 +602,7 @@ export function helpWindowText() {
     P("After 31 or a Go the count starts again at 0."),
     h("h3", {}, "The show"), P('Hands are counted left of the dealer first, then the dealer\'s hand, then the crib, each together with the starter. Everything is counted automatically - press "Show Count" to see the itemised breakdown.'),
     sc([["Each combination totalling 15", 2, "Each pair", 2], ["Each run of 3 or more", "1 per card"], ["Flush: 4 in hand (5 with starter); the crib needs all 5", ""], ["His Nobs: Jack in hand of the starter's suit", 1]]),
-    h("h3", {}, "Achievements"), P('94 achievements with Bronze / Silver / Gold / Platinum / Diamond medals. Unlocks pop up during play, are listed on the win/lose screen, and can be browsed any time from Game &gt; Achievements. Settings &gt; "Count my own hands" asks you to count your hand before it is revealed.'),
+    h("h3", {}, "Achievements"), P('96 achievements with Bronze / Silver / Gold / Platinum / Diamond medals. Unlocks pop up during play, are listed on the win/lose screen, and can be browsed any time from Game &gt; Achievements. Settings &gt; "Count my own hands" asks you to count your hand before it is revealed.'),
     h("h3", {}, "Skunks"), P("Lose with fewer than 91 points = skunk; fewer than 61 = double skunk. The board marks these lines with S and SS."),
     h("h3", {}, "Computer skill"),
     sc([["Easy", "makes beginner choices and often misses pegging chances"], ["Medium", "keeps the best-looking hand and takes points when it sees them"],
