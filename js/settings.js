@@ -8,7 +8,14 @@ export const BG_PRESETS = {
   "Burgundy": "#6b1e2e", "Charcoal": "#2f3437",
 };
 export const SPEEDS = { Fast: 350, Normal: 750, Slow: 1300 };
-export const CARD_BACKS = ["Eyton", "Classic blue"];
+export const CARD_BACKS = ["Eyton", "Classic blue", "Classic green", "Classic red", "Classic yellow"];
+/** The classic lattice backs: [panel colour, lattice line colour, border colour]. */
+export const CLASSIC_BACKS = {
+  "Classic blue": ["#1f3f8f", "#3557ad", "#d4af37"],
+  "Classic green": ["#1d6b3a", "#2f8a52", "#d4af37"],
+  "Classic red": ["#a3161c", "#c63a33", "#d4af37"],
+  "Classic yellow": ["#e0a91b", "#f3c94a", "#8a5f0c"],
+};
 export const BACK_PRESETS = {
   "Dark Gray": "#3a3d42", "Charcoal": "#26282c", "Navy (default)": "#1b2a4a",
   "Forest": "#1f3b2a", "Wine": "#5a0f18",

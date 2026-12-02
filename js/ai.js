@@ -4,7 +4,7 @@
 //
 // Skill ladder (measured with duplicate deals, same cards both ways):
 //   Easy   - half its discards are random; mostly random pegging.
-//   Medium - keeps the best-looking 4 cards; grabs any pegging points it sees.
+//   Medium - keeps the best-looking 4 cards; grabs any pegging points it sees; avoids leading a 5.
 //   Hard   - also weighs what it gives the crib; avoids leaving counts of 5 / 21.
 //   Expert - averages its hand over every possible starter, weighs the crib, and in
 //            2-player solves the rest of the pegging exactly over dozens of simulated
@@ -85,7 +85,10 @@ export class ComputerAI {
       if (this.rng.random() < 0.7) return this.rng.choice(legal);
       return this._best(legal, (c) => imm.get(c));
     }
-    if (lvl === "Medium") return this._best(legal, (c) => imm.get(c));
+    if (lvl === "Medium") {
+      // grabs any points it sees, but won't open with a 5 (an easy 15-2 for the next player) unless it has to
+      return this._best(legal, (c) => imm.get(c) - (count === 0 && RANK[c] === 5 ? 1.5 : 0));
+    }
     if (lvl === "Hard") {
       return this._best(legal, (c) => {
         let v = imm.get(c);

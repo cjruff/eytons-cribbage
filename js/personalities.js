@@ -10,6 +10,7 @@ export const TRIGGER_AT = { five_played: 13, double_run: 8 };
 export const LUCKY_STREAK = 3;           // Grandpa: "luckiest person" once he's lost to you this many games running
 export const HIGH_HAND_BEHIND = 30;      // Grandpa: "High Hand at least" when behind by more than this...
 export const HIGH_HAND_OTHERS_PEG = 5;   // ...pegged nothing while the others pegged at least this, and has the high hand
+export const HIND_TIT_BEHIND = 10;       // Larry / Sue / Grandpa, 3-player only: last place and this far behind 2nd place
 export const SON_BEHIND = 35;            // Sue / Larry: losing to Corey by more than this
 export const CRAZY_FROM_HAND = 6;        // Grandma / Sue: "hold this crazy" once a game, never in the first 5 hands
 export const CRAZY_CHANCE = 0.3;         // ...a chance on each discard from hand 6
@@ -19,6 +20,7 @@ const SEE_ONE = "See one, play one";
 /** Lines every computer player has, family or not (a family member's own line wins). */
 export const EVERYONE = { see_one: SEE_ONE, double_run_five: "Double run of 5 for 10" };
 const CRAZY = "I'm going to hold this crazy";
+const HIND_TIT = "Well, I'm sucking hind tit!";
 const FORTNITE = "I'd beat you at Fortnite";
 export const PERSONALITIES = {
   grandpa: {
@@ -28,6 +30,7 @@ export const PERSONALITIES = {
     high_hand: "High Hand at least",
     skunked: "God dammit, we're playing again!",
     win: "Hot Damn!",
+    hind_tit: HIND_TIT,
     see_one: SEE_ONE,
   },
   grandma: {
@@ -39,12 +42,12 @@ export const PERSONALITIES = {
     crazy: CRAZY,
     see_one: SEE_ONE,
   },
-  larry: { lose: "Waaaaah, I don't like to lose", zero_count: "Oh Fiddle sticks", son: "My son was always far superior at this game than I", see_one: SEE_ONE },
+  larry: { hind_tit: HIND_TIT, lose: "Waaaaah, I don't like to lose", zero_count: "Oh Fiddle sticks", son: "My son was always far superior at this game than I", see_one: SEE_ONE },
   alex: { devil: "The Devil", start: NEVER_PLAYED, lose: ["Well, we don't play this at Widener", FORTNITE] },   // one or the other
   jack: { devil: "The Devil", start: NEVER_PLAYED, lose: FORTNITE, thinking: "duuuuur..." },
   lori: { start: NEVER_PLAYED, lose: NEVER_PLAYED, sixty_nine: "Heeeeey" },
   corey: { see_one: SEE_ONE, devil: "The Devil" },
-  sue: { see_one: SEE_ONE, crazy: CRAZY, son: "My son was always far superior at this game than I" },
+  sue: { hind_tit: HIND_TIT, see_one: SEE_ONE, crazy: CRAZY, son: "My son was always far superior at this game than I" },
 };
 
 /**
@@ -148,6 +151,14 @@ export class Personalities {
       for (let i = 0; i < e.n; i++) {
         if (!this.personality(i).son) continue;
         if (e.players.some((p, j) => j !== i && baseName(p.name) === "corey" && p.score - e.players[i].score > SON_BEHIND)) this._once(i, "son");
+      }
+      // Larry / Sue / Grandpa, 3-player games: in last place and 10+ behind 2nd place - at most once a game
+      if (e.n === 3) {
+        for (let i = 0; i < e.n; i++) {
+          if (!this.personality(i).hind_tit) continue;
+          const mine = e.players[i].score, second = Math.min(...others(i).map((j) => e.players[j].score));
+          if (second - mine >= HIND_TIT_BEHIND) this._once(i, "hind_tit");
+        }
       }
     }
     if (ev === "play") {

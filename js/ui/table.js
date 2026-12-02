@@ -3,7 +3,7 @@
 // Code: (c) Corey J Ruff
 import { RANK, SUIT, RANK_NAMES, SUIT_SYMBOLS, cardName, sortCards } from "../cards.js";
 import { WIN_SCORE } from "../engine.js";
-import { SPEEDS, baseName } from "../settings.js";
+import { SPEEDS, CLASSIC_BACKS, baseName } from "../settings.js";
 import { GameSession } from "../session.js";
 import { MEDAL_COLORS, MEDAL_DARK, TIER_NAMES, medalImage } from "../achievements.js";
 import { Painter, LW, LH, shade, mix, SERIF } from "./paint.js";
@@ -543,8 +543,9 @@ export class Table {
     this.rrect(x + 3, y + 4, x + w + 3, y + h + 4, 9 * k, { fill: shade(this.bg, 0.55) });
     if (!up) {
       if (this.drawCardBack(x, y, w, h)) return;
+      const [panel, lattice, border] = CLASSIC_BACKS[this.settings.card_back] || CLASSIC_BACKS["Classic blue"];
       this.rrect(x, y, x + w, y + h, 9 * k, { fill: "#f7f7f2", outline: "#2b2b2b" });
-      this.rrect(x + 6 * k, y + 6 * k, x + w - 6 * k, y + h - 6 * k, 6 * k, { fill: "#1f3f8f", outline: BACK_GOLD, width: this.W(1.5) });
+      this.rrect(x + 6 * k, y + 6 * k, x + w - 6 * k, y + h - 6 * k, 6 * k, { fill: panel, outline: border, width: this.W(1.5) });
       if (simple) return;
       const ctx = this.p.ctx;
       ctx.save();
@@ -552,8 +553,8 @@ export class Table {
       ctx.clip();
       const step = 14 * k, cx1 = x + 10 * k, cy1 = y + 10 * k, cx2 = x + w - 10 * k, cy2 = y + h - 10 * k;
       for (let i = 0; i <= (cx2 - cx1) + (cy2 - cy1); i += step) {
-        this.p.line([[cx1 + i, cy1], [cx1, cy1 + i]], { fill: "#3557ad", width: Math.max(1, this.p.sc * 0.8) });
-        this.p.line([[cx2 - i, cy1], [cx2, cy1 + i]], { fill: "#3557ad", width: Math.max(1, this.p.sc * 0.8) });
+        this.p.line([[cx1 + i, cy1], [cx1, cy1 + i]], { fill: lattice, width: Math.max(1, this.p.sc * 0.8) });
+        this.p.line([[cx2 - i, cy1], [cx2, cy1 + i]], { fill: lattice, width: Math.max(1, this.p.sc * 0.8) });
       }
       ctx.restore();
       return;
