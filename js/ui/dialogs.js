@@ -328,6 +328,8 @@ export function settingsWindow(app) {
     group("Card back", radios("st-back", CARD_BACKS.map((v) => [v, v]), s.card_back),
       h("div.row", {}, "Eyton colour: ", sw, " ",
         h("button", { on: { click: async () => { const c = await pickColour(backCol); if (c) { backCol = c; sw.style.background = c; } } } }, "Choose..."))),
+    group("Card faces", h("div.row", {}, "Use your own pictures on the Jacks, Queens and Kings. ",
+      h("button", { on: { click: () => cardFacesWindow(app) } }, "Card Faces..."))),
     group("Counting", h("label", {}, h("input#st-manual", { type: "checkbox", checked: !!s.manual_count }), " Count my own hands before they're revealed (practice)")),
     h("p.note", {}, "Players, computer skill and peg colours are chosen in Game > New Game.", h("br"), "Background colour: use the Background menu."),
   ];
@@ -337,6 +339,34 @@ export function settingsWindow(app) {
       card_back: radioValue(el, "st-back"), card_back_color: backCol, manual_count: el.querySelector("#st-manual").checked });
   };
   const win = openWindow({ title: "Settings", width: 520, body, buttons: [["Cancel", null], ["Save", save, true]] });
+}
+
+// ------------------------------------------------------------- Card faces
+const FACE_DEFAULTS = { 11: "assets/jacks.webp", 12: "assets/queens.webp", 13: "assets/kings.webp" };
+/** Pick your own Jack / Queen / King pictures (saved on this device); the built-in art stays the default. */
+export function cardFacesWindow(app) {
+  const tiles = [[11, "Jack"], [12, "Queen"], [13, "King"]].map(([rank, name]) => {
+    const img = h("img", { alt: name });
+    const mark = h("span.face-mark", {}, name[0]);
+    const pick = h("button.face-pick", { type: "button", title: `Choose a picture for the ${name}s` }, img, mark);
+    const tag = h("span.face-tag");
+    const reset = h("button.face-reset", { type: "button" }, "Use default");
+    const refresh = () => {
+      const own = app.store.faces()[rank];
+      img.src = own || FACE_DEFAULTS[rank];
+      tag.textContent = own ? "Your picture" : "Default";
+      reset.disabled = !own;
+    };
+    pick.addEventListener("click", async () => { if (await app.addFace(rank)) refresh(); });
+    reset.addEventListener("click", async () => { await app.removeFace(rank); refresh(); });
+    refresh();
+    return h("div.face-tile", {}, h("b", {}, name + "s"), pick, tag,
+      h("button.face-change", { type: "button", on: { click: () => pick.click() } }, "Change..."), reset);
+  });
+  openWindow({ title: "Card Faces", width: "min(560px, 96vw)", cls: "faces-win", body: [
+    h("p.note", {}, "Tap a card to use your own picture (camera, photo library or a file). It's trimmed to fit the card, and saved on this device for every player. \"Use default\" puts the original art back."),
+    h("div.face-tiles", {}, ...tiles),
+  ], buttons: [["Done", null, true]] });
 }
 
 // ------------------------------------------------------------- Statistics
@@ -467,6 +497,7 @@ export function playersWindow(app) {
             const rep = store.importBackup(JSON.parse(await f.text()));
             say("Loaded: " + rep.map((r) => `${r.name} (${r.action})`).join(", "));
             app.reloadPlayer();
+            app.refreshFaces();
           } catch (err) { say(err.message.startsWith("That file") ? err.message : "That file couldn't be read as a backup.", true); }
         }) } }, "Load a backup...")),
       h("p.note", {}, "Stats are kept in this browser. Clearing \"cookies and site data\" erases them, so save a backup now and then. Loading a backup replaces players with the same name and adds new ones.")),

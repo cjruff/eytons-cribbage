@@ -147,6 +147,15 @@ export class ProfileStore {
     return this._write("photos", all);
   }
 
+  /** Your own Jack / Queen / King pictures for this device: { 11, 12, 13: data URL }.  Missing = built-in art. */
+  faces() { const v = this._read("faces"); return v && typeof v === "object" ? v : {}; }
+  setFace(rank, url) {
+    const all = this.faces();
+    if (url) all[rank] = url; else delete all[rank];
+    if (!Object.keys(all).length) { this.s.removeItem(`${PREFIX}faces`); return true; }
+    return this._write("faces", all);
+  }
+
   resetStats(id) { this.s.removeItem(`${PREFIX}${id}.stats`); }
   resetAchievements(id) { this.s.removeItem(`${PREFIX}${id}.achievements`); }
 
@@ -158,6 +167,7 @@ export class ProfileStore {
       app: APP_ID, version: BACKUP_VERSION, exported: new Date().toISOString(),
       profiles: chosen.map((p) => { const photo = this.photo(p.id); return { name: p.name, created: p.created, ...this.raw(p.id), ...(photo ? { photo } : {}) }; }),
       photos: this.opponentPhotos(),
+      faces: this.faces(),
       opponents: this.opponents(),
     };
   }
@@ -174,6 +184,9 @@ export class ProfileStore {
     if (Array.isArray(obj.opponents)) for (const o of obj.opponents) if (typeof o === "string") this.addOpponent(o);
     if (obj.photos && typeof obj.photos === "object") {
       for (const [k, v] of Object.entries(obj.photos)) if (typeof v === "string" && v.startsWith("data:image/")) this.setOpponentPhoto(k, v);
+    }
+    if (obj.faces && typeof obj.faces === "object") {
+      for (const [k, v] of Object.entries(obj.faces)) if (["11", "12", "13"].includes(k) && typeof v === "string" && v.startsWith("data:image/")) this.setFace(k, v);
     }
     for (const prof of obj.profiles) {
       let name = cleanName(prof.name) || "Player";

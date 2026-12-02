@@ -2,10 +2,10 @@
 // Code: (c) Corey J Ruff
 import { ProfileStore, browserStorage } from "./profiles.js";
 import { BOARD_STYLES, BG_PRESETS, CARD_BACKS, BACK_PRESETS, normalizeSettings, isPreset, baseName } from "./settings.js";
-import { pickPhoto } from "./photo.js";
+import { pickPhoto, FACE_W, FACE_H } from "./photo.js";
 import { Table } from "./ui/table.js";
 import { buildMenuBar, openWindow, confirmBox, windowOpen, pickColour, h } from "./ui/windows.js";
-import { newGameWindow, settingsWindow, statsWindow, achievementsWindow, playersWindow, whoWindow, aboutWindow, helpWindow, resultsWindow } from "./ui/dialogs.js";
+import { newGameWindow, settingsWindow, cardFacesWindow, statsWindow, achievementsWindow, playersWindow, whoWindow, aboutWindow, helpWindow, resultsWindow } from "./ui/dialogs.js";
 
 const { storage, persistent } = browserStorage();
 
@@ -47,6 +47,7 @@ class App {
       }
     }
     navigator.storage?.persist?.().catch(() => {});      // ask the browser not to clear saved stats on its own
+    this.table.customFaces = this.store.faces();
     await this.table.loadAssets();
     this.table.redraw();
     if (!persistent) {
@@ -74,6 +75,17 @@ class App {
     if (forName == null) this.store.setPhoto(this.pid, null); else this.store.setOpponentPhoto(baseName(forName), null);
     this.table.requestRedraw();
   }
+
+  /** Your own picture for the Jack (11), Queen (12) or King (13); saved on this device for every player. */
+  async addFace(rank) {
+    const url = await pickPhoto({ w: FACE_W, h: FACE_H });
+    if (!url) return false;
+    if (!this.store.setFace(rank, url)) { openWindow({ title: "Card faces", body: h("p.msg", {}, "There isn't enough room in this browser to save that picture.") }); return false; }
+    await this.refreshFaces();
+    return true;
+  }
+  async removeFace(rank) { this.store.setFace(rank, null); await this.refreshFaces(); }
+  refreshFaces() { return this.table.setCustomFaces(this.store.faces()); }
 
   playerName() { return this.pid ? this.store.get(this.pid).name : ""; }
   changed() { this.title.innerHTML = this.pid ? `Playing as <b>${this.playerName().replace(/</g, "&lt;")}</b>` : ""; }
@@ -211,6 +223,8 @@ class App {
         { sep: true },
         ...Object.entries(BACK_PRESETS).map(([nm, col]) => ({ label: `Eyton colour: ${nm}`, swatch: col, radio: true, checked: s().card_back_color === col, act: () => this.updateSettings({ card_back_color: col }) })),
         { label: "Eyton colour: Custom...", act: async () => { const c = await pickColour(s().card_back_color); if (c) this.updateSettings({ card_back_color: c }); } },
+        { sep: true },
+        { label: "Card Faces (J, Q, K)...", act: () => cardFacesWindow(this) },
       ] },
       { label: "View", items: () => [
         { label: "Full Screen", key: "F11", checked: !!document.fullscreenElement, act: () => this.setFullscreen(!document.fullscreenElement) },

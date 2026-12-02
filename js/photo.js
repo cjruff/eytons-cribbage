@@ -12,10 +12,12 @@
 // tries two methods (createImageBitmap, which honours camera rotation, then an <img>).
 
 export const PHOTO_W = 280, PHOTO_H = 360;
+/** Picture area on a Jack / Queen / King (the card art crops to this shape). */
+export const FACE_W = 212, FACE_H = 452;
 let picker = null;                       // kept referenced while the camera / library is open
 
-/** Ask for a photo.  Resolves to a JPEG data URL, or null if nothing was picked. */
-export function pickPhoto() {
+/** Ask for a photo.  Resolves to a JPEG data URL, or null if nothing was picked.  size: { w, h } of the result. */
+export function pickPhoto(size = {}) {
   return new Promise((resolve) => {
     if (picker) picker.remove();
     const inp = document.createElement("input");
@@ -30,7 +32,7 @@ export function pickPhoto() {
       const f = inp.files && inp.files[0];
       if (!f) return finish(null);
       showBusy(true);
-      try { finish(await shrink(f)); } catch {
+      try { finish(await shrink(f, size.w, size.h)); } catch {
         alert("Sorry, that picture couldn't be read. Try a JPEG or PNG, or pick it from your photo library.");
         finish(null);
       } finally { showBusy(false); }
@@ -64,22 +66,22 @@ async function decode(file) {
 }
 
 /** Crop to the portrait shape and encode as JPEG (exported for tests). */
-export async function shrink(file) {
+export async function shrink(file, OUT_W = PHOTO_W, OUT_H = PHOTO_H) {
   const img = await decode(file);
   const w = img.naturalWidth || img.width, h = img.naturalHeight || img.height;
   if (!w || !h) throw new Error("empty image");
-  const want = PHOTO_W / PHOTO_H;
+  const want = OUT_W / OUT_H;
   let sw = w, sh = h;
   if (w / h > want) sw = h * want; else sh = w / want;
   const sx = (w - sw) / 2;
   const sy = Math.max(0, (h - sh) * 0.3);             // tall photos: keep the top (faces)
   const c = document.createElement("canvas");
-  c.width = PHOTO_W; c.height = PHOTO_H;
+  c.width = OUT_W; c.height = OUT_H;
   const g = c.getContext("2d");
   g.fillStyle = "#efe6d2";                             // transparent PNGs get a parchment background
-  g.fillRect(0, 0, PHOTO_W, PHOTO_H);
+  g.fillRect(0, 0, OUT_W, OUT_H);
   g.imageSmoothingQuality = "high";
-  g.drawImage(img, sx, sy, sw, sh, 0, 0, PHOTO_W, PHOTO_H);
+  g.drawImage(img, sx, sy, sw, sh, 0, 0, OUT_W, OUT_H);
   if (img.close) img.close();
   const out = c.toDataURL("image/jpeg", 0.8);
   if (!out.startsWith("data:image/jpeg")) throw new Error("encode failed");

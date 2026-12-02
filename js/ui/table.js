@@ -133,12 +133,23 @@ export class Table {
     const a = this.assets;
     const [jacks, queens, kings, back] = await Promise.all(
       [FACE_IMAGES[11], FACE_IMAGES[12], FACE_IMAGES[13], "card_back"].map((f) => loadFirst(variants(a + f))));
-    this.images.face = { 11: jacks, 12: queens, 13: kings };
+    this.images.defaultFace = { 11: jacks, 12: queens, 13: kings };
+    this.images.face = { ...this.images.defaultFace };
+    if (this.customFaces) await this.setCustomFaces(this.customFaces);
     this.images.back = back;
     this.images.portraits = {};
     this.images.medals = {};
     await Promise.all(TIER_NAMES.map(async (t) => { this.images.medals[t] = await loadImage(medalImage(t)); }));
     if (this.settings) await this.board();
+  }
+  /** Your own J / Q / K pictures ({ 11, 12, 13: data URL }); any rank left out uses the built-in art. */
+  async setCustomFaces(urls = {}) {
+    this.customFaces = urls;
+    if (!this.images.defaultFace) return;                 // applied once the built-in art has loaded
+    const face = { ...this.images.defaultFace };
+    await Promise.all([11, 12, 13].map(async (r) => { if (urls[r]) face[r] = (await loadImage(urls[r])) || face[r]; }));
+    this.images.face = face;
+    this.requestRedraw();
   }
   async board() {
     const st = this.settings.board;

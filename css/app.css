@@ -343,3 +343,12 @@ details.install li.here { color: #1b1b1b; }
   .win.stats-win table.stats { font-size: 15px; }
   .win.stats-win table.stats th, .win.stats-win table.stats td { padding: 6px 12px; }
 }
+
+/* ---------- Card Faces window: your own J / Q / K pictures ---------- */
+.faces-win .face-tiles { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 6px 0 4px; }
+.faces-win .face-tile { display: flex; flex-direction: column; align-items: center; gap: 6px; width: 100px; }
+.faces-win .face-pick { position: relative; width: 90px; height: 128px; padding: 0; border: 2px solid #2b2b2b; border-radius: 9px; background: #fffdf6; overflow: hidden; cursor: pointer; }
+.faces-win .face-pick img { position: absolute; left: 33%; top: 6%; width: 61%; height: 89%; object-fit: cover; object-position: 50% 40%; border-radius: 4px; }
+.faces-win .face-mark { position: absolute; left: 7px; top: 3px; font: 700 22px/1 Georgia, serif; color: #141414; }
+.faces-win .face-tag { font-size: 12.5px; opacity: .75; }
+.faces-win .face-tile button.face-change, .faces-win .face-tile button.face-reset { width: 98px; padding-left: 4px; padding-right: 4px; font-size: 14px; }
