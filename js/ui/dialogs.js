@@ -439,7 +439,8 @@ export function achievementsWindow(app, highlight = []) {
         const dates = (tracker.data.unlocked[a.id] || {}).dates || [];
         list.append(h("div.ach-row" + (isNew ? ".new" : have ? ".got" : ""), {},
           medal(20, bestTier, !!have),
-          h("div.ach-text", {}, h("div.ach-name", {}, ...richName(a.name), isNew ? "   NEW!" : ""), h("div.ach-desc", {}, a.desc + (a.note ? `   (${a.note})` : ""))),
+          h("div.ach-text", {}, h("div.ach-name", {}, ...richName(a.name), isNew ? "   NEW!" : "",
+            ...(tracker.activeStreak(a) ? [h("span.ach-active", { title: `Streak still going: ${tracker.activeStreak(a)} in a row so far` }, `🔥 Active · ${tracker.activeStreak(a)}`)] : [])), h("div.ach-desc", {}, a.desc + (a.note ? `   (${a.note})` : ""))),
           h("div.ach-pips", {}, ...a.tiers.map((th, i) => h("span.pip", {}, medal(10, a.tierName(i), i < have), h("small", {}, a.tiers.length > 1 || th > 1 ? th.toLocaleString("en-US") : "")))),
           h("div.ach-prog", {}, h("div", {}, tracker.progressText(a)),
             h("div.bar", {}, h("div", { style: { width: `${frac * 100}%`, background: MEDAL_COLORS[a.tierName(Math.min(have, a.tiers.length - 1))] } })),

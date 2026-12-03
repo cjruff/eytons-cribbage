@@ -38,8 +38,8 @@ function fake({ n = 2, dealer = 1 } = {}) {
 }
 const play = (pi, prev, reasons) => ({ pi, card: 0, prev, seq: [], count: 10, pts: 0, reasons });
 
-test("list: 96 achievements; Pair-a-dice gone; renames; Diamond tier", () => {
-  assert.equal(ACHIEVEMENTS.length, 96);
+test("list: 99 achievements; Pair-a-dice gone; renames; Diamond tier", () => {
+  assert.equal(ACHIEVEMENTS.length, 99);
   assert.ok(!BY_ID.pair_a_dice);
   assert.equal(BY_ID.agony.name, "The Unthinkable");
   assert.equal(BY_ID.down_to_wire.name, "Ha, Ha... Suck it!");

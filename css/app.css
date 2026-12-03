@@ -352,3 +352,7 @@ details.install li.here { color: #1b1b1b; }
 .faces-win .face-mark { position: absolute; left: 7px; top: 3px; font: 700 22px/1 Georgia, serif; color: #141414; }
 .faces-win .face-tag { font-size: 12.5px; opacity: .75; }
 .faces-win .face-tile button.face-change, .faces-win .face-tile button.face-reset { width: 98px; padding-left: 4px; padding-right: 4px; font-size: 14px; }
+
+/* Achievements: a "...in a row" streak that's still alive */
+.ach-active { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 10px; background: #fde7c4; color: #8a3b00; border: 1px solid #e3a24a;
+  font: 700 11px/1.5 system-ui, sans-serif; vertical-align: 2px; white-space: nowrap; }

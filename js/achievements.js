@@ -76,6 +76,7 @@ export const ACHIEVEMENTS = [
   A("fifteen_two", "Fifteen Two", P, "Peg a count of 15", "peg_fifteens", [1, 50, 250, 1000, 2500], null, ""),
   A("fifteen_four", "Fifteen Four", P, "Peg 15 for 4 (fifteen plus a pair)", "peg_fifteen_fours", [1, 5, 25, 50, 100], null, ""),
   A("pair_royal", "Pair Royal", P, "Peg 6 for three of a kind", "peg_pair_royals", [1, 5, 25, 50, 100], null, ""),
+  A("thirty_win", "Thirty-Win", P, "Win the game by pegging 31 in the play", "thirty_win", [1, 25, 50, 100, 250], null, ""),
   A("how_to_peg", "Now That Is How To Peg", P, "Make 31 by playing the 3rd Ace in a row (8 points)", "peg_aces31_3", [1, 10, 25, 50, 100], null, ""),
   A("really_how_to_peg", "Now That Is *Really* How To Peg", P, "Make 31 by playing the 4th Ace in a row (14 points)", "peg_aces31_4", [1, 10, 25, 50, 100], null, ""),
   A("double_pair_royal", "Quintuplets", P, "Peg 12 for four of a kind", "peg_double_royals", [1, 2, 3, 5, 10], null, ""),
@@ -117,6 +118,8 @@ export const ACHIEVEMENTS = [
   A("nobs", "One for His Nobs", X, "Score His Nobs", "nobs", [25, 50, 100, 250, 500], null, ""),
   A("win_nobs_cut", "Win for His Nobs", X, "Win the game with the Jack turned on the cut (His Heels)", "win_heels", [1], "Diamond", ""),
   A("aces_high", "Aces High", X, "Hold all four Aces in your hand or your crib (not counting the starter)", "four_aces", [1], "Diamond", ""),
+  A("five_pig", "Five Pig", X, "Hold all four 5s in your hand or your crib (not counting the starter)", "four_fives", [1], "Diamond", ""),
+  A("game_of_thrones", "Game of Thrones", X, "Hold all four Queens or all four Kings in your hand or your crib (not counting the starter)", "four_royals", [1], "Diamond", ""),
   A("devils_play", "The Devil's Play", X, "6-6-6 is played in a row during the play (by anyone)", "devils_play", [1, 10, 25, 50, 100], null, ""),
   A("lemmy", "R.I.P. Lemmy", X, "The Ace of Spades is turned as the starter", "ace_spades_starter", [1, 5, 10, 25, 50], null, ""),
   A("agony", "The Unthinkable", X, "Lose by exactly 1 point, with 120 points yourself", "agony", [1], "Diamond", ""),
@@ -252,6 +255,7 @@ export class AchievementTracker {
 
   _ev_play(e, { pi, card, prev, seq, count, pts, reasons }) {
     if (this.round.played) this.round.played[pi] += 1;
+    this.round.made31 = count === 31 ? pi : null;           // for Thirty-Win
     if (RANK[card] === 6 && seq && sameRankTail(seq) === 3) this.inc("devils_play");     // The Devil's Play
     this._baton(e, pi, prev, reasons);
     if (pi !== e.human) return;
@@ -316,6 +320,7 @@ export class AchievementTracker {
     const lead = Math.max(...e.players.filter((_, i) => i !== e.human).map((p) => p.score));
     this.game.max_deficit = Math.max(this.game.max_deficit, lead - hp.score);
     if (e.winner !== null && !this.game.over) {
+      if (e.winner === e.human && pi === e.human && kind === "peg" && this.round.made31 === pi) this.inc("thirty_win");
       this.game.over = true;
       this._gameOver(e, kind);
     }
@@ -328,7 +333,10 @@ export class AchievementTracker {
       return;
     }
     if (pi !== e.human) return;
-    const aces = cards.filter((c) => RANK[c] === 1).length === 4;   // all four Aces held (no starter)
+    const four = (r) => cards.filter((c) => RANK[c] === r).length === 4;   // all four of a rank held (no starter)
+    const aces = four(1);
+    if (four(5)) this.inc("four_fives");                            // Five Pig
+    if (four(12) || four(13)) this.inc("four_royals");              // Game of Thrones
     if (kind === "hand") {
       const sum = (f) => items.filter(([lbl]) => f(lbl)).reduce((t, it) => t + it[2], 0);
       const fifteens = sum((l) => l === "Fifteen");
@@ -435,6 +443,16 @@ export class AchievementTracker {
     return { got, total, medals };
   }
 
+  /**
+   * A "...in a row" achievement whose streak is still alive: returns the current run (e.g. 3 wins
+   * in a row so far), or 0 if there's no live streak or the achievement is already complete.
+   */
+  activeStreak(a) {
+    const cur = STREAK_OF[a.metric];
+    if (!cur || this.tiersReached(a) >= a.tiers.length) return 0;
+    return this.st[cur] || 0;
+  }
+
   progressText(a) {
     const v = this.value(a), have = this.tiersReached(a);
     if (have >= a.tiers.length) return "Complete!";
@@ -442,6 +460,12 @@ export class AchievementTracker {
     return `${Math.min(v, nxt).toLocaleString("en-US")} / ${nxt.toLocaleString("en-US")}  for ${a.tierName(have)}`;
   }
 }
+
+/** "Best ever" streak metric -> the live streak it tracks. */
+const STREAK_OF = {
+  best_win_streak: "win_streak", best_skunk_streak: "skunk_streak", best_expert_streak: "expert_streak",
+  best_loss_streak: "loss_streak", best_ten_streak: "ten_streak", best_count_streak: "count_streak",
+};
 
 /** Seed metrics from existing lifetime stats so earlier history counts. */
 export function seedFromStats(stats) {
