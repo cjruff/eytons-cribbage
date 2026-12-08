@@ -2,7 +2,7 @@
 // Menus and dialogs come from the page that hosts it.
 // Code: (c) Corey J Ruff
 import { RANK, SUIT, RANK_NAMES, SUIT_SYMBOLS, cardName, sortCards } from "../cards.js";
-import { WIN_SCORE } from "../engine.js";
+import { WIN_SCORE, CribbageEngine } from "../engine.js";
 import { SPEEDS, CLASSIC_BACKS, baseName } from "../settings.js";
 import { GameSession } from "../session.js";
 import { MEDAL_COLORS, MEDAL_DARK, TIER_NAMES, medalImage } from "../achievements.js";
@@ -125,7 +125,19 @@ export class Table {
     this.gen = 0;
     this._raf = 0;
     this.overlay = null;
+    this.net = null;            // online game: the controller from online-ui.js (null = playing alone)
     this._bind();
+    // Online host: after any of these moves the game along, send each guest their view.
+    for (const m of ["humanCut", "_aiCut", "cutAgain", "beginRound", "doDiscard", "_cut", "pegLoop", "humanPlay", "humanGo",
+      "showStep", "_askCount", "finishGame", "remoteMove", "takeOver", "_ready"]) {
+      const f = this[m];
+      this[m] = (...a) => {
+        const r = f.apply(this, a);
+        if (r && typeof r.then === "function") r.then(() => this._publish());
+        else this._publish();
+        return r;
+      };
+    }
   }
 
   // ------------------------------------------------------------- setup
@@ -193,8 +205,12 @@ export class Table {
   later(ms, fn) { const g = this.gen; setTimeout(() => { if (g === this.gen) fn(); }, ms); }
   gameInProgress() { const e = this.engine; return !!e && !e.over && e.handsPlayed > 0; }
 
-  /** Start a new game with these settings (the page asks about abandoning first). */
-  async newGame(settings, { greet = true, stats, tracker } = {}) {
+  /**
+   * Start a new game with these settings (the page asks about abandoning first).
+   * Online: net = the online controller; seats = the host's other seats ([{ name, remote }]);
+   * view = a guest's first view of the host's game (the guest's game is a copy of it).
+   */
+  async newGame(settings, { greet = true, stats, tracker, net = null, seats = null, view = null } = {}) {
     if (this.session) this.session.abandon();
     this.gen++;
     this.settings = settings;
@@ -203,8 +219,12 @@ export class Table {
     await this.board();
     this.session = new GameSession(settings, this.host.stats, this.host.tracker, {
       greet, memory: this.host.memory, onSay: () => { this.requestRedraw(); setTimeout(() => this.requestRedraw(), 5050); },
+      seats, online: !!net, engine: view ? CribbageEngine.fromView(view) : null,
     });
     this.engine = this.session.engine;
+    this.net = net;
+    this.gate = null; this.gateNo = 0;          // host: a "Continue" everyone has to press
+    this.gateView = null; this.sentReady = null; this.sent = false; this.finishedHere = false;   // guest
     this.hideTotal = false; this.countMsg = "";
     this.selected = new Set();
     this.pegSel = null;
@@ -216,8 +236,172 @@ export class Table {
     this.flash = "";
     this.busy = false;
     this.toasts = [];
-    this.engine.startCut();
-    this.cutStage = "pick";
+    if (net) net.attach(this.engine, this);
+    if (view) this.cutStage = this._guestCutStage();
+    else { this.engine.startCut(); this.cutStage = "pick"; }
+    this.requestRedraw();
+    this._publish();
+  }
+
+  // ------------------------------------------------------------- online play
+  get isGuest() { return !!this.net && this.net.role === "guest"; }
+  get isHost() { return !!this.net && this.net.role === "host"; }
+  _publish() { if (this.isHost && this.engine) this.net.publish(); }
+  /** What it's waiting on, for a pegging prompt: "play" / "go" when it's this device's turn, else null. */
+  myAwait() {
+    const e = this.engine;
+    if (!e || e.phase !== "peg" || e.turn !== e.human || (this.isGuest && this.sent)) return null;
+    return e.awaiting;
+  }
+  /** Host: what guests need beyond the game itself. */
+  tableInfo() {
+    const e = this.engine, g = this.gate;
+    return { cutStage: this.cutStage, gate: g ? { no: g.no, waiting: this._persons().filter((i) => !g.ready.has(i)) } : null };
+  }
+  _persons() { const e = this.engine; return [...Array(e.n).keys()].filter((i) => e.isPerson(i)); }
+  _guestCutStage() {
+    const e = this.engine;
+    if (e.phase !== "cutdeal") return "done";
+    if (e.cutResult === "tie") return "tie";
+    if (e.cutResult === "done") return "done";
+    return e.cutPicks.has(e.human) ? "wait" : "pick";
+  }
+  /** A "Continue"-type button (Deal, Cut Again, Continue, Next Hand).  Online, everyone presses it first. */
+  proceed(fn) {
+    if (!this.net) { fn(); return; }
+    if (this.isGuest) {
+      const g = this.gateView;
+      if (!g || this.sentReady === g.no || !g.waiting.includes(this.engine.human)) return;
+      this.sentReady = g.no;
+      this.net.send({ type: "ready", gate: g.no });
+      this.requestRedraw();
+      return;
+    }
+    this._ready(this.engine.human, this.gate ? this.gate.no : null);
+  }
+  /** Host: wait for every person to press Continue, then do fn. */
+  _openGate(fn) {
+    if (!this.isHost) return;
+    this.gate = { no: ++this.gateNo, fn, ready: new Set() };
+    this._gateCheck();
+  }
+  _ready(seat, no) {
+    const g = this.gate;
+    if (!g || (no !== null && no !== undefined && no !== g.no)) return false;
+    g.ready.add(seat);
+    this._gateCheck();
+    this.requestRedraw();
+    return true;
+  }
+  _gateCheck() {
+    const g = this.gate;
+    if (!g || !this._persons().every((i) => g.ready.has(i))) return;
+    this.gate = null;
+    g.fn();
+  }
+  /** Gate state for drawing a Continue button: null = not online / nothing to wait for. */
+  _gateState() {
+    const e = this.engine;
+    if (this.isHost) {
+      const g = this.gate;
+      if (!g) return null;
+      return { mine: g.ready.has(e.human), waiting: this._persons().filter((i) => !g.ready.has(i)) };
+    }
+    if (this.isGuest) {
+      const g = this.gateView;
+      if (!g) return { mine: true, waiting: [] };
+      const mine = this.sentReady === g.no || !g.waiting.includes(e.human);
+      return { mine, waiting: g.waiting.filter((i) => !(mine && i === e.human)) };
+    }
+    return null;
+  }
+  _names(seats) {
+    const nm = seats.map((i) => this.engine.players[i].name);
+    return nm.length <= 1 ? nm.join("") : nm.slice(0, -1).join(", ") + " and " + nm[nm.length - 1];
+  }
+  /** A Continue-type button; online, once you've pressed it, it says who it's waiting for. */
+  contButton(x, y, w, hh, label, fn, size = 16) {
+    const st = this._gateState();
+    if (st && st.mine) {
+      const who = st.waiting.length ? `Waiting for ${this._names(st.waiting)}` : "Waiting...";
+      const bw = Math.max(w, this.p.measure(who, 14 * this.ts, true) + 30);
+      this.button(x + w / 2 - bw / 2, y, bw, hh, who, () => {}, false, false, 14);
+      return;
+    }
+    this.button(x, y, w, hh, label, () => this.proceed(fn), true, true, size);
+  }
+
+  /** Host: a move from a person on another device.  false = not allowed (their view is re-sent). */
+  remoteMove(seat, a) {
+    const e = this.engine;
+    if (!this.isHost || !e || !a || e.over || !e.players[seat] || !e.players[seat].remote) return false;
+    if (a.type === "ready") return this._ready(seat, a.gate);
+    if (a.type === "cut") {
+      if (!e.apply(seat, a)) return false;
+      if (this.session.voices) this.session.voices.cutPick(seat, e.cutDeck[e.cutPicks.get(seat)]);
+      if (this.cutStage === "wait") this._aiCut(); else this.requestRedraw();
+      return true;
+    }
+    if (a.type === "discard") {
+      const was = e.phase;
+      if (!e.apply(seat, a)) return false;
+      if (was === "discard" && e.phase === "cut") { this.busy = true; this.later(this.delay, () => this._cut()); }
+      this.requestRedraw();
+      return true;
+    }
+    if (a.type === "play" || a.type === "go") {
+      if (!e.apply(seat, a)) return false;
+      if (e.over) { this.finishGame(); return true; }
+      this.busy = true;
+      this.redraw();
+      this.later(a.type === "go" ? Math.max(200, Math.floor(this.delay / 2)) : this.delay, () => this.pegLoop());
+      return true;
+    }
+    return false;
+  }
+
+  /** Host: a computer takes over a seat whose player left or lost connection, and carries on. */
+  takeOver(seat) {
+    const e = this.engine, p = e && e.players[seat];
+    if (!p || !p.remote) return;
+    p.remote = false;
+    if (!p.ai) return;
+    if (e.over) return;
+    if (e.phase === "cutdeal") { if (this.cutStage === "wait") this._aiCut(); }
+    else if (e.phase === "discard") {
+      const was = e.phase;
+      e.aiDiscardFor(seat);
+      if (was === "discard" && e.phase === "cut" && e.hasDiscarded(e.human)) { this.busy = true; this.later(this.delay, () => this._cut()); }
+    } else if (e.phase === "peg" && e.turn === seat && e.awaiting) {
+      e.awaiting = null;
+      this.busy = true;
+      this.later(this.delay, () => this.pegLoop());
+    }
+    this._gateCheck();
+    this.requestRedraw();
+  }
+
+  /** Guest: the host sent what this seat can now see (and what happened since the last view). */
+  applyView(view, evs = []) {
+    const e = this.engine;
+    if (!e) return;
+    const oldRound = e.handsPlayed, oldPhase = e.phase, oldShow = e.showI;
+    for (const [ev, data, snap] of evs) {         // replay, so medals and thought bubbles follow along
+      try { e.loadView(snap); e._emit(ev, data); } catch (err) { console.warn("replay", ev, err); }
+    }
+    e.loadView(view);
+    const t = view.table || {};
+    this.gateView = t.gate || null;
+    if (this.gateView && this.sentReady !== null && this.sentReady !== this.gateView.no) this.sentReady = null;
+    this.cutStage = this._guestCutStage();
+    if (e.handsPlayed !== oldRound || (e.phase === "discard" && oldPhase !== "discard")) { this.selected = new Set(); this.pegSel = null; }
+    if (e.phase !== "discard") this.selected = new Set();
+    if (!this.myAwait()) this.pegSel = null;
+    if (e.phase !== "peg") this.flash = "";
+    if (this.overlay === "breakdown" && (e.showI !== oldShow || e.phase !== "show")) this.overlay = null;
+    this.sent = false;
+    this.busy = e.phase === "peg" ? e.turn !== e.human : false;
+    if (e.over && !this.finishedHere) { this.finishedHere = true; this.finishGame(); return; }
     this.requestRedraw();
   }
   setSetting(key, value) {
@@ -230,6 +414,13 @@ export class Table {
   humanCut(idx) {
     const e = this.engine;
     if (e.phase !== "cutdeal" || this.cutStage !== "pick") return;
+    if (this.isGuest) {
+      if (this.sent || e.cutPicks.has(e.human)) return;
+      this.sent = true;
+      this.net.send({ type: "cut", index: idx });
+      this.requestRedraw();
+      return;
+    }
     if (!e.pickCut(e.human, idx)) return;
     this.cutStage = "ai";
     this.redraw();
@@ -237,7 +428,7 @@ export class Table {
   }
   _aiCut() {
     const e = this.engine;
-    const todo = [...Array(e.n).keys()].filter((i) => !e.cutPicks.has(i));
+    const todo = [...Array(e.n).keys()].filter((i) => !e.cutPicks.has(i) && !e.isPerson(i));
     if (todo.length) {
       e.aiPickCut(todo[0]);
       this.session.voices.cutPick(todo[0], e.cutDeck[e.cutPicks.get(todo[0])]);
@@ -245,19 +436,23 @@ export class Table {
       this.later(this.delay, () => this._aiCut());
       return;
     }
+    if (this.cutStage === "pick") return;                                  // you haven't cut yet
+    if (e.cutPicks.size < e.n) { this.cutStage = "wait"; this.redraw(); return; }   // someone online still to cut
     e.resolveCut();
     this.cutStage = e.cutResult === "tie" ? "tie" : "done";
+    this._openGate(this.cutStage === "tie" ? () => this.cutAgain() : () => this.beginRound(true));
     this.redraw();
   }
-  cutAgain() { this.engine.startCut(); this.cutStage = "pick"; this.requestRedraw(); }
+  cutAgain() { if (this.isGuest) return; this.engine.startCut(); this.cutStage = "pick"; this.requestRedraw(); }
 
   beginRound(first = false) {
     const e = this.engine;
+    if (this.isGuest) return;
     if (first) e.startRound(); else e.nextRound();
     this.selected = new Set();
     this.busy = true;
     this.redraw();
-    this.later(30, () => { e.aiDiscards(); this.busy = false; this.requestRedraw(); });
+    this.later(30, () => { e.aiDiscards(); this.busy = false; this.requestRedraw(); this._publish(); });
   }
   toggleSelect(card) {
     const e = this.engine;
@@ -269,12 +464,20 @@ export class Table {
   }
   doDiscard() {
     const e = this.engine;
-    if (e.phase !== "discard" || this.busy || this.selected.size !== e.nDiscard) return;
+    if (e.phase !== "discard" || this.busy || this.selected.size !== e.nDiscard || e.hasDiscarded(e.human)) return;
+    if (this.isGuest) {
+      if (this.sent) return;
+      this.sent = true;
+      this.busy = true;
+      this.net.send({ type: "discard", cards: sortCards([...this.selected]) });
+      this.requestRedraw();
+      return;
+    }
     e.humanDiscard(sortCards([...this.selected]));
     this.selected = new Set();
     this.busy = true;
     this.redraw();
-    this.later(this.delay, () => this._cut());
+    if (e.phase === "cut") this.later(this.delay, () => this._cut());   // else: waiting for someone online
   }
   _cut() {
     const e = this.engine;
@@ -288,13 +491,13 @@ export class Table {
     let st;
     do st = e.pegAdvance(); while (st === "quick");
     if (st === "over") { this.busy = false; this.finishGame(); }
-    else if (st === "human_play" || st === "human_go") { this.busy = false; this.redraw(); }
+    else if (st === "human_play" || st === "human_go") { this.busy = e.turn !== e.human; this.redraw(); }   // someone online: wait for their move
     else if (st === "done") { this.redraw(); this.later(this.delay, () => this.beginShow()); }
     else { this.busy = true; this.redraw(); this.later(this.delay, () => this.pegLoop()); }
   }
   humanPlay(card) {
     const e = this.engine;
-    if (e.phase !== "peg" || e.awaiting !== "play") return;
+    if (this.myAwait() !== "play") return;
     if (!e.legal(e.human).includes(card)) {
       this.flash = `${cardName(card)} would take the count past 31.`;
       this.requestRedraw();
@@ -302,6 +505,13 @@ export class Table {
     }
     this.flash = "";
     this.pegSel = null;
+    if (this.isGuest) {
+      this.sent = true;
+      this.busy = true;
+      this.net.send({ type: "play", card });
+      this.requestRedraw();
+      return;
+    }
     e.humanPlay(card);
     if (e.over) { this.finishGame(); return; }
     this.busy = true;
@@ -310,7 +520,7 @@ export class Table {
   }
   selectPegCard(card) {
     const e = this.engine;
-    if (e.phase !== "peg" || e.awaiting !== "play") return;
+    if (this.myAwait() !== "play") return;
     if (!e.legal(e.human).includes(card)) {
       this.flash = `${cardName(card)} would take the count past 31.`;
       this.pegSel = null;
@@ -322,6 +532,14 @@ export class Table {
   }
   humanGo() {
     const e = this.engine;
+    if (this.myAwait() !== "go") return;
+    if (this.isGuest) {
+      this.sent = true;
+      this.busy = true;
+      this.net.send({ type: "go" });
+      this.requestRedraw();
+      return;
+    }
     if (e.humanGo()) {
       this.busy = true;
       this.redraw();
@@ -331,7 +549,7 @@ export class Table {
   beginShow() { this.engine.startShow(); this.busy = false; this.showStep(); }
   showStep() {
     const e = this.engine;
-    if (this.hideTotal) return;
+    if (this.hideTotal || this.isGuest) return;
     this.overlay = null;
     this.countMsg = "";
     if (!e.showNext(true)) { this.beginRound(); return; }
@@ -344,6 +562,7 @@ export class Table {
     }
     e.commitShow();
     if (e.over) { this.finishGame(); return; }
+    this._openGate(() => this.showStep());
     this.redraw();
   }
   async _askCount() {
@@ -358,6 +577,7 @@ export class Table {
     }
     e.commitShow();
     if (e.over) { this.finishGame(); return; }
+    this._openGate(() => this.showStep());
     this.redraw();
   }
   finishGame() {
@@ -375,12 +595,12 @@ export class Table {
     if (this.overlay === "breakdown") { this.overlay = null; this.requestRedraw(); }
     else if (this.overlay === "gameover") this.host.onGameOverButton?.("new");
     else if (e.phase === "cutdeal") {
-      if (this.cutStage === "done") this.beginRound(true);
-      else if (this.cutStage === "tie") this.cutAgain();
+      if (this.cutStage === "done") this.proceed(() => this.beginRound(true));
+      else if (this.cutStage === "tie") this.proceed(() => this.cutAgain());
     } else if (e.phase === "discard") this.doDiscard();
-    else if (e.phase === "peg" && e.awaiting === "go") this.humanGo();
-    else if (e.phase === "peg" && e.awaiting === "play" && this.pegSel !== null) this.humanPlay(this.pegSel);
-    else if (e.phase === "show") this.showStep();
+    else if (this.myAwait() === "go") this.humanGo();
+    else if (this.myAwait() === "play" && this.pegSel !== null) this.humanPlay(this.pegSel);
+    else if (e.phase === "show" && !this.hideTotal) this.proceed(() => this.showStep());
   }
 
   // ------------------------------------------------------------- input
@@ -869,6 +1089,14 @@ export class Table {
     this.rrect(x1, y1, x2, y2, 8, { outline: color, width: Math.max(2, Math.trunc(3 * p.sc)) });
   }
   personality(i) { return this.session ? this.session.voices.personality(i) : {}; }
+  /** Under a player's name: "Player" (you), "Online" / "Offline" (a person elsewhere), or a computer's skill. */
+  seatLabel(i) {
+    const p = this.engine.players[i];
+    if (p.human) return "Player";
+    if (p.remote) return this.net && this.net.isOffline && this.net.isOffline(i) ? "Offline" : "Online";
+    return p.level || "";
+  }
+  thinkText(i) { return this.engine.players[i].remote ? "their turn..." : this.personality(i).thinking || "thinking..."; }
 
   /** Phone sidebar: name across the top, small portrait, big score; no log. */
   _drawSidebarPhone() {
@@ -882,14 +1110,14 @@ export class Table {
       const active = e.phase === "peg" && e.turn === i && !e.over;
       this.rrect(x1, y, x2, y + ch - 6, 12, { fill: shade(this.bg, active ? 0.5 : 0.7), outline: active ? "#f4c542" : shade(this.bg, 1.3), width: this.W(active ? 3 : 1) });
       this.text(x1 + 10, y + 16, p.name, 15, true, "white", "w");
-      this.text(x1 + 10, y + 38, p.human ? "Player" : p.level || "", 10, false, "#cfe3d2", "w");
+      this.text(x1 + 10, y + 38, this.seatLabel(i), 10, false, "#cfe3d2", "w");
       const py = y + 52;
       this.drawPortrait(p.name, x1 + 8, py, x1 + 8 + S.pw, py + S.ph, p.color, p);
       if (dealerKnown && i === e.dealer) {
         this.rrect(x2 - 80, py, x2 - 8, py + 24, 6, { fill: "#f4c542" });
         this.text(x2 - 44, py + 12, "DEALER", 10, true, "#222");
       }
-      if (active && !p.human && this.busy) this.text(x2 - 10, py + 40, this.personality(i).thinking || "thinking...", 10, false, "#f4e9c8", "e");
+      if (active && !p.human && this.busy) this.text(x2 - 10, py + 40, this.thinkText(i), 10, false, "#f4e9c8", "e");
       this.text(x2 - 10, Math.min(y + ch - 30, py + S.ph - 14), String(p.score), 32, true, "white", "e");
       y += ch;
     });
@@ -910,12 +1138,12 @@ export class Table {
       this.drawPortrait(p.name, x1 + 8, y + 8, x1 + 8 + pw, y + 8 + ph, p.color, p);
       const tx = x1 + pw + 18;
       this.text(tx, y + 20, p.name, 16, true, "white", "w");
-      this.text(tx, y + 40, p.human ? "Player" : p.level || "", 11, false, "#cfe3d2", "w");
+      this.text(tx, y + 40, this.seatLabel(i), 11, false, "#cfe3d2", "w");
       if (dealerKnown && i === e.dealer) {
         this.rrect(tx, y + 52, tx + 56, y + 70, 6, { fill: "#f4c542" });
         this.text(tx + 28, y + 61, "DEALER", 10, true, "#222");
       }
-      if (active && !p.human && this.busy) this.text(tx, y + 82, this.personality(i).thinking || "thinking...", 11, false, "#f4e9c8", "w", { width: x2 - tx - 6 });
+      if (active && !p.human && this.busy) this.text(tx, y + 82, this.thinkText(i), 11, false, "#f4e9c8", "w", { width: x2 - tx - 6 });
       this.text(x2 - 12, y + ch - 30, String(p.score), 32, true, "white", "e");
       y += ch;
     });
@@ -990,7 +1218,7 @@ export class Table {
       this.text(ax, O.nameY, p.name + (i === e.dealer ? "  (dealer)" : ""), 17, true, "white");
       for (let k = 0; k < cards; k++) this.drawCard(x0 + k * step, O.y, null, { up: false, w, h: hh });
       if (e.phase === "peg" && e.saidGo.has(i)) this.goBubble(ax, O.goY);
-      if (O.thinkY !== null && e.phase === "peg" && e.turn === i && !e.over && this.busy) this.text(ax, O.thinkY, this.personality(i).thinking || "thinking...", 13, false, "#f4e9c8");
+      if (O.thinkY !== null && e.phase === "peg" && e.turn === i && !e.over && this.busy) this.text(ax, O.thinkY, this.thinkText(i), 13, false, "#f4e9c8");
     });
   }
   goBubble(cx, cy) {
@@ -1082,18 +1310,21 @@ export class Table {
       const t = (idx - (n - 1) / 2) / ((n - 1) / 2);
       const x = left + idx * step, y = base - 16 * (1 - t * t);
       this.drawCard(x, y, null, { up: false, simple: idx < n - 1, w: cw, h: chh });
-      if (stage === "pick") this.hot(x, y, x + cw, y + chh, () => this.humanCut(idx));
+      if (stage === "pick" && !this.sent) this.hot(x, y, x + cw, y + chh, () => this.humanCut(idx));
     }
     const msgY = C.msgY, btnY = C.btnY, cx = L.cx;
     if (stage === "pick") this.text(cx, msgY, L.name === "phone" ? "Tap any card in the deck to cut" : "Click any card in the deck to cut", 18, true, "#f4e9c8");
     else if (stage === "ai") this.text(cx, msgY, "Computer cutting...", 18, false, "#f4e9c8");
-    else if (stage === "tie") {
+    else if (stage === "wait") {
+      const left = [...Array(e.n).keys()].filter((i) => !e.cutPicks.has(i));
+      this.text(cx, msgY, left.length ? `Waiting for ${this._names(left)} to cut...` : "Cutting...", 18, false, "#f4e9c8");
+    } else if (stage === "tie") {
       this.text(cx, msgY, "Tie for low card!  Everyone cuts again.", 18, true, "#f4c542");
-      this.button(cx - 85, btnY, 170, 46, "Cut Again", () => this.cutAgain(), true);
+      this.contButton(cx - 85, btnY, 170, 46, "Cut Again", () => this.cutAgain());
     } else {
       const d = e.players[e.dealer];
-      this.text(cx, msgY, `${d.name} ${d.human ? "have" : "has"} the low card - ${d.human ? "you deal" : d.name + " deals"} first`, 18, true, "white");
-      this.button(cx - 75, btnY, 150, 46, "Deal", () => this.beginRound(true), true);
+      this.text(cx, msgY, d.human ? "You have the low card - you deal first" : `${d.name} has the low card - ${d.name} deals first`, 18, true, "white");
+      this.contButton(cx - 75, btnY, 150, 46, "Deal", () => this.beginRound(true));
     }
   }
 
@@ -1135,7 +1366,7 @@ export class Table {
     if (e.phase === "show" && !this.hideTotal) {
       this.button(Sh.btnX[0], Sh.btnY, 160, 44, "Show Count", () => { this.overlay = "breakdown"; this.requestRedraw(); });
       const last = e.showI + 1 >= e.showSteps.length;
-      this.button(Sh.btnX[1], Sh.btnY, 160, 44, last ? "Next Hand" : "Continue", () => this.showStep(), true);
+      this.contButton(Sh.btnX[1], Sh.btnY, 160, 44, last ? "Next Hand" : "Continue", () => this.showStep());
     }
   }
 
@@ -1152,7 +1383,9 @@ export class Table {
     const w = CW * Hd.k, hh = CH * Hd.k;
     const n = cards.length, step = Hd.step;
     const x0 = n ? L.cx - (w + step * (n - 1)) / 2 : L.cx;
-    const legal = e.phase === "peg" && e.awaiting === "play" ? new Set(e.legal(e.human)) : null;
+    const mine = this.myAwait();
+    const legal = mine === "play" ? new Set(e.legal(e.human)) : null;
+    const discarded = e.phase === "discard" && e.hasDiscarded(e.human);
     const dragging = this.drag ? this.drag.card : null;
     cards.forEach((c, k) => {
       const x = x0 + k * step;
@@ -1161,22 +1394,25 @@ export class Table {
       const dim = legal !== null && !legal.has(c);
       if (c === dragging) { this.rrect(x, y, x + w, y + hh, 9 * Hd.k, { outline: shade(this.bg, 1.5), dash: [4, 3] }); return; }
       this.drawCard(x, y, c, { selected: sel, dim, w, h: hh });
-      if (e.phase === "discard" && !this.busy) this.hot(x, y, x + w, y + hh, () => this.toggleSelect(c), null, c);
-      else if (e.phase === "peg" && e.awaiting === "play") this.hot(x, y, x + w, y + hh, () => this.selectPegCard(c), () => this.humanPlay(c), c);
+      if (e.phase === "discard" && !this.busy && !discarded && !this.sent) this.hot(x, y, x + w, y + hh, () => this.toggleSelect(c), null, c);
+      else if (mine === "play") this.hot(x, y, x + w, y + hh, () => this.selectPegCard(c), () => this.humanPlay(c), c);
     });
     const phone = L.name === "phone";
     let prompt = "";
-    if (e.phase === "discard") {
+    if (discarded) {
+      const left = [...Array(e.n).keys()].filter((i) => !e.hasDiscarded(i));
+      prompt = left.length ? `Waiting for ${this._names(left)} to choose crib cards...` : "";
+    } else if (e.phase === "discard") {
       const whose = e.dealer === e.human ? "your" : `${e.players[e.dealer].name}'s`;
       const need = e.nDiscard - this.selected.size;
       prompt = need ? `Select ${need} more card${need !== 1 ? "s" : ""} for ${whose} crib` + (Hd.short ? "" : "  (tap, or drag up)") : "Ready - send to the crib";
       const label = e.dealer === e.human ? "Send to Your Crib" : e.n === 2 ? "Send to Opponent's Crib" : `Send to ${e.players[e.dealer].name}'s Crib`;
-      this.button(L.cx - 140, Hd.btnY, 280, 46, label, () => this.doDiscard(), true, need === 0 && !this.busy);
+      this.button(L.cx - 140, Hd.btnY, 280, 46, label, () => this.doDiscard(), true, need === 0 && !this.busy && !this.sent);
     } else if (e.phase === "peg") {
-      if (e.awaiting === "play") {
+      if (mine === "play") {
         prompt = phone ? "Your turn - double-tap a card, or drag it up to play" : "Your turn - double-click a card, or drag it up to play";
         if (this.pegSel !== null) this.button(L.cx - 85, Hd.btnY, 170, 46, "Play Card", () => this.humanPlay(this.pegSel), true);
-      } else if (e.awaiting === "go") {
+      } else if (mine === "go") {
         prompt = "You can't play without going over 31";
         this.button(L.cx - 60, Hd.btnY, 120, 46, "Go", () => this.humanGo(), true);
       }

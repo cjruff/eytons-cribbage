@@ -200,7 +200,9 @@ td.pic { width: 46px; padding-right: 2px; }
   .win.setup { width: min(820px, 96vw) !important; }
   .win.setup .win-body { padding: 10px 16px 8px; }
   .setup-card { display: grid; grid-template-columns: 250px 1fr; column-gap: 18px; row-gap: 6px; align-items: start;
-    grid-template-areas: "hero two" "title you" "sub cpus" "deal cpus" "mores cpus" "credit hint"; }
+    grid-template-areas: "hero two" "title you" "sub cpus" "deal cpus" "online cpus" "mores cpus" "credit hint"; }
+  .ga-online { grid-area: online; }
+  .win.setup button.online-btn { height: 34px; margin: 0; }
   .ga-hero { grid-area: hero; } .ga-title { grid-area: title; } .ga-sub { grid-area: sub; } .ga-two { grid-area: two; }
   .ga-you { grid-area: you; } .ga-cpus { grid-area: cpus; } .ga-hint { grid-area: hint; } .ga-deal { grid-area: deal; }
   .ga-mores { grid-area: mores; } .ga-credit { grid-area: credit; }
@@ -356,3 +358,36 @@ details.install li.here { color: #1b1b1b; }
 /* Achievements: a "...in a row" streak that's still alive */
 .ach-active { display: inline-block; margin-left: 8px; padding: 1px 7px; border-radius: 10px; background: #fde7c4; color: #8a3b00; border: 1px solid #e3a24a;
   font: 700 11px/1.5 system-ui, sans-serif; vertical-align: 2px; white-space: nowrap; }
+
+/* ---------- Play Online (online-ui.js) ---------- */
+.win.setup button.online-btn { height: 40px; border-radius: 10px; border: 1px solid #d9b04d; background: transparent; color: #f4e2a8; font-size: 16px; font-weight: 700; }
+.win.setup button.online-btn:hover:not(:disabled) { background: #ffffff14; }
+.win.setup button.online-btn:disabled { border-color: #6f6a57; color: #9d9681; cursor: default; font-weight: 600; }
+.win.online { background: linear-gradient(#174f37, #123f2c); color: #efe9d8; border: 2px solid #8a6a3f; border-radius: 18px; }
+.win.online .win-title { background: transparent; color: #f4ecd6; border-bottom: 1px solid #8a6a3f; }
+.win.online .win-x { color: #efe9d8; background: transparent; border: 0; font-size: 22px; }
+.win.online .win-body { font-size: 15px; }
+.win.online .win-body p { margin: 6px 0; }
+.win.online .hint { font-size: 13px; color: #cfc7b0; }
+.win.online button.deal { width: 100%; height: 46px; margin: 8px 0 2px; border-radius: 10px; border: 0; background: #d9b04d; color: #1d1a12; font-size: 18px; font-weight: 700; cursor: pointer; }
+.win.online button.deal.secondary { background: transparent; color: #f4e2a8; border: 1px solid #d9b04d; }
+.win.online button.deal:disabled { background: #6f6a57; color: #b7b09b; cursor: default; }
+.win.online .win-buttons button { background: transparent; color: #efe9d8; border: 1px solid #9a7748; }
+.win.online .win-buttons button.primary { background: #d9b04d; color: #1d1a12; border-color: #d9b04d; }
+.win.online .flabel { display: block; font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: #cfc7b0; margin: 0 0 5px; }
+.win.online input.code-input { width: 100%; box-sizing: border-box; height: 52px; font-size: 30px; letter-spacing: .4em; text-align: center; text-transform: uppercase;
+  border-radius: 10px; border: 1px solid #9a7748; background: #0d3323; color: #f4ecd6; }
+.room-code-label { text-align: center; font-size: 12px; letter-spacing: .1em; text-transform: uppercase; color: #cfc7b0; margin: 4px 0 0 !important; }
+.room-code { text-align: center; font: 700 46px/1.1 Georgia, serif; letter-spacing: .25em; color: #d9ae4a; margin: 0 0 6px; }
+.seat-list { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; }
+.seat-row { display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 1px solid #9a774866; border-radius: 10px; background: #0d332380; }
+.seat-row b { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.seat-row span:last-child { font-size: 12.5px; color: #cfc7b0; text-align: right; }
+.seat-row.guest, .seat-row.me { border-color: #d9b04d; }
+.seat-pic { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: 50% 28%; flex: none; border: 2px solid #efe6d2; background: #efe6d2; }
+.seat-pic.blank { display: flex; align-items: center; justify-content: center; background: #c2563f; color: #fff; font-weight: 700; box-sizing: border-box; }
+.join-msg { min-height: 1.2em; color: #f4c542; font-size: 14px; }
+.lost-count { font-size: 18px; font-weight: 700; color: #f4c542; text-align: center; }
+#netToast { position: fixed; top: calc(42px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
+.net-toast { background: #fffaf0; color: #222; border: 2px solid #8a6a3f; border-radius: 12px; padding: 8px 16px; font-size: 15px; font-weight: 600; box-shadow: 0 6px 18px #0007; transition: opacity .5s; }
+.net-toast.gone { opacity: 0; }

@@ -4,7 +4,8 @@ import { ProfileStore, browserStorage } from "./profiles.js";
 import { BOARD_STYLES, BG_PRESETS, CARD_BACKS, BACK_PRESETS, normalizeSettings, isPreset, baseName } from "./settings.js";
 import { pickPhoto, FACE_W, FACE_H } from "./photo.js";
 import { Table } from "./ui/table.js";
-import { buildMenuBar, openWindow, confirmBox, windowOpen, pickColour, h } from "./ui/windows.js";
+import { buildMenuBar, openWindow, confirmBox, messageBox, windowOpen, pickColour, h } from "./ui/windows.js";
+import { leaveQuestion } from "./online-ui.js";
 import { newGameWindow, settingsWindow, cardFacesWindow, statsWindow, achievementsWindow, playersWindow, whoWindow, aboutWindow, helpWindow, resultsWindow } from "./ui/dialogs.js";
 
 const { storage, persistent } = browserStorage();
@@ -16,6 +17,7 @@ class App {
     this.settings = normalizeSettings(null);
     this.stats = null;
     this.tracker = null;
+    this.net = null;                 // the online game (online-ui.js NetGame), if any
     this.canvas = document.getElementById("table");
     this.table = new Table(this.canvas, {
       settings: this.settings, stats: null, tracker: null, assets: "assets/",
@@ -59,6 +61,12 @@ class App {
   /** Photo to show for a player at the table (null = use the built-in portrait / silhouette). */
   photoFor(p) {
     if (p.human) return this.pid ? this.store.photo(this.pid) : null;
+    const net = this.table.net;
+    if (net && this.table.engine) {                      // online: the pictures everyone brought to the lobby
+      const ph = net.photos[this.table.engine.players.indexOf(p)];
+      if (ph) return ph;
+      if (p.remote) return null;                         // a person: their name's portrait, or a silhouette
+    }
     if (isPreset(p.name)) return null;                    // family and pets keep their portraits
     return this.store.opponentPhoto(baseName(p.name));
   }
@@ -93,9 +101,10 @@ class App {
   // ----- players -----
   async choosePlayer(id) {
     if (this.pid && id !== this.pid && this.table.gameInProgress() &&
-        !(await confirmBox("Switch player", "Abandon the current game?\n(It will be recorded as abandoned, not as a loss.)"))) {
+        !(await confirmBox("Switch player", this.abandonText("Abandon the current game?")))) {
       return;
     }
+    if (id !== this.pid) this.leaveOnline();
     if (this.table.session && id !== this.pid) this.table.session.abandon();
     this.pid = id;
     this.store.select(id);
@@ -113,6 +122,7 @@ class App {
   }
   /** After an import/backup load: drop the current game without recording it, reload, start fresh. */
   async reloadPlayer() {
+    this.leaveOnline();
     if (this.table.session) this.table.session.recorded = true;
     if (!this.store.get(this.pid)) { this.pid = null; whoWindow(this); return; }
     this._load();
@@ -120,6 +130,7 @@ class App {
     this.changed();
   }
   deletePlayer() {
+    this.leaveOnline();
     if (this.table.session) this.table.session.recorded = true;
     this.store.remove(this.pid);
     this.pid = null;
@@ -134,16 +145,57 @@ class App {
     if (!this.pid) { whoWindow(this); return; }
     if (windowOpen()) return;
     if (!startup && this.table.gameInProgress() &&
-        !(await confirmBox("New Game", "Abandon the current game and start a new one?\n(It will be recorded as abandoned, not as a loss.)"))) return;
+        !(await confirmBox("New Game", this.abandonText("Abandon the current game and start a new one?")))) return;
+    if (this.net) {                                      // leaving an online game
+      const playing = this.table.gameInProgress();
+      this.leaveOnline();
+      if (playing) await this.table.newGame(this.settings, { greet: false, stats: this.stats, tracker: this.tracker });
+    }
     newGameWindow(this);
   }
-  async startGame(next) {
+  /** The confirm text for leaving a game part way through (online games say what happens to the others). */
+  abandonText(q) {
+    const online = leaveQuestion(this.net);
+    return online ? `${q}\n${online}` : `${q}\n(It will be recorded as abandoned, not as a loss.)`;
+  }
+  /** Save the New Game window's choices; returns the saved (normalised) settings. */
+  saveChoices(next) {
     Object.assign(this.settings, next, { name: this.playerName() });
     this.store.saveSettings(this.pid, this.settings);
     this.settings = this.store.settings(this.pid);        // normalised copy
     this.settings.name = this.playerName();
+    return this.settings;
+  }
+  async startGame(next) {
+    this.leaveOnline();
+    this.saveChoices(next);
     await this.table.newGame(this.settings, { stats: this.stats, tracker: this.tracker });
     this.canvas.focus();
+  }
+
+  // ----- online play (see online-ui.js) -----
+  setNet(net) { this.leaveOnline(); this.net = net; }
+  /** Stop playing online (the room is closed or left); the table carries on with no link. */
+  leaveOnline() {
+    const n = this.net;
+    this.net = null;
+    if (n) n.close();
+    if (this.table.net === n) this.table.net = null;
+  }
+  /** Host: start the game with the seats from the lobby.  Guest: start a copy of the host's game. */
+  async startOnlineGame(net, { seats = null, view = null }) {
+    if (this.net !== net) return;
+    await this.table.newGame(this.settings, { stats: this.stats, tracker: this.tracker, net, seats, view });
+    this.canvas.focus();
+  }
+  /** Guest: the online game ended before it was finished (host closed it, connection lost...). */
+  async onlineEnded(msg) {
+    if (!this.net) return;
+    this.leaveOnline();
+    if (this.table.session) this.table.session.abandon();
+    await this.table.newGame(this.settings, { greet: false, stats: this.stats, tracker: this.tracker });
+    if (msg) await messageBox("Game ended", msg);
+    newGameWindow(this);
   }
   updateSettings(patch) {
     for (const [k, v] of Object.entries(patch)) {
@@ -181,7 +233,8 @@ class App {
    *  so show a goodbye screen instead. */
   async quit() {
     if (this.table.gameInProgress() &&
-        !(await confirmBox("Quit", "Abandon the current game and quit?\n(It will be recorded as abandoned, not as a loss.)"))) return;
+        !(await confirmBox("Quit", this.abandonText("Abandon the current game and quit?")))) return;
+    this.leaveOnline();
     if (this.table.session) this.table.session.abandon();
     window.close();
     setTimeout(() => {

@@ -1,6 +1,9 @@
 # Eyton's Cribbage — web version (Sessions 1–5)
 Code: © Corey J Ruff
 
+**Play Online** (December 2026): see `MULTIPLAYER.md`.  It is built in but switched off
+(`ONLINE_ENABLED` in `js/online.js`) until testing is done.
+
 ## What's here
 - `js/` — the game engine, ported from cribbage.py: cards, scoring, pegging, crib, go/show,
   2 and 3 players, skunks, cut for deal, and all four computer levels (Expert look-ahead included).
@@ -29,7 +32,9 @@ Code: © Corey J Ruff
 - `index.html` — a bare demo page where the computer plays every seat.
 - `players.html` — Session 2 test page (everything on it is now inside the game's menus).
 - `assets/youlose.png` — copy your picture here so Corey's win shows it (optional for now).
-- `tests/` — JavaScript tests ported from test_cribbage.py (`npm test`, needs Node 18+).
+- `tests/` — JavaScript tests ported from test_cribbage.py (`npm test`, needs Node 18+), plus
+  `online.test.js` and the browser tests in `tests/browser/` (see `MULTIPLAYER.md`).
+- `js/online.js`, `js/online-ui.js` — Play Online (see `MULTIPLAYER.md`).
 - `parity/` — the scripts that prove the JS engine matches Python exactly.
 
 ## Try the demo

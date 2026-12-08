@@ -8,19 +8,26 @@ import { Personalities } from "./personalities.js";
 export class GameSession {
   /**
    * settings: a profile's settings; stats: StatsStore; tracker: AchievementTracker (or null)
-   * opts: { onSay(pi, line, trigger), deckRng, aiRngs, memory (kept between games), voiceRng }
+   * opts: { onSay(pi, line, trigger), deckRng, aiRngs, memory (kept between games), voiceRng,
+   *         online, seats (online host: [{ name, remote }] for the other seats),
+   *         engine (online guest: a copy of the host's game, from CribbageEngine.fromView) }
    */
   constructor(settings, stats, tracker, opts = {}) {
     this.settings = settings;
     this.stats = stats;
     this.tracker = tracker;
     const s = settings;
-    const names = computerNames(s);
-    this.engine = new CribbageEngine(s.players, computerLevels(s, names), {
-      humanName: s.name || "You",
-      colors: s.colors.map((c) => PEG_PALETTE[c]),
-      names, deckRng: opts.deckRng, aiRngs: opts.aiRngs,
-    });
+    if (opts.engine) this.engine = opts.engine;
+    else {
+      let names = computerNames(s);
+      if (opts.seats) names = names.map((nm, i) => (opts.seats[i] && opts.seats[i].name) || nm);
+      this.engine = new CribbageEngine(s.players, computerLevels(s, names), {
+        humanName: s.name || "You",
+        colors: s.colors.map((c) => PEG_PALETTE[c]),
+        names, deckRng: opts.deckRng, aiRngs: opts.aiRngs,
+        remote: opts.seats ? opts.seats.map((x) => !!(x && x.remote)) : null, online: !!opts.online,
+      });
+    }
     if (tracker) tracker.attach(this.engine);
     this.voices = new Personalities(this.engine, opts.onSay || null, opts.now, { memory: opts.memory, rng: opts.voiceRng });
     this.recorded = false;

@@ -14,7 +14,8 @@ const LOG_MAX = 200;
 export class Player {
   constructor(name, human, color, level = null, rng = null) {
     this.name = name;
-    this.human = human;
+    this.human = human;      // the person on THIS device
+    this.remote = false;     // a person playing on another device (online)
     this.color = color;
     this.level = level;
     this.ai = human ? null : new ComputerAI(level, rng);
@@ -41,16 +42,17 @@ export class CribbageEngine {
   /**
    * @param nPlayers 2 or 3
    * @param levels one skill for every computer, or an array (one per computer)
-   * @param opts { humanName, deckRng, colors, names, aiRngs }
+   * @param opts { humanName, deckRng, colors, names, aiRngs, remote, online }
    *   aiRngs: optional array of random generators, one per computer (tests use seeded ones)
+   *   remote: optional array, one per computer seat: true = a person on another device plays it
+   *   online: true = an online game (the log names everyone instead of saying "you")
    */
   constructor(nPlayers, levels, opts = {}) {
     if (nPlayers !== 2 && nPlayers !== 3) throw new Error("2 or 3 players");
     this.n = nPlayers;
     if (typeof levels === "string") levels = new Array(nPlayers - 1).fill(levels);
     this.levels = levels.slice(0, nPlayers - 1);
-    // Stats are filed under the strongest opponent's level.
-    this.difficulty = this.levels.reduce((a, b) => (DIFFICULTIES.indexOf(b) > DIFFICULTIES.indexOf(a) ? b : a));
+    this.online = !!opts.online;
     const colors = opts.colors || DEFAULT_PEG_COLORS;
     this.deckRng = opts.deckRng || new CryptoRng();
     const defaults = nPlayers === 2 ? ["Computer"] : ["Lefty", "Righty"];
@@ -60,11 +62,15 @@ export class CribbageEngine {
       const rng = opts.aiRngs ? opts.aiRngs[i] : null;
       this.players.push(new Player(nm, false, colors[i + 1], this.levels[i], rng));
     });
+    (opts.remote || []).forEach((r, i) => { if (r && this.players[i + 1]) this.players[i + 1].remote = true; });
+    // Stats are filed under the strongest computer opponent's level (Medium if everyone is a person).
+    const cpu = this.levels.filter((_, i) => !this.players[i + 1].remote);
+    this.difficulty = (cpu.length ? cpu : ["Medium"]).reduce((a, b) => (DIFFICULTIES.indexOf(b) > DIFFICULTIES.indexOf(a) ? b : a));
     this.human = 0;
     this.dealer = 0;
     this.phase = "cutdeal";
     this.log = [];
-    this.tally = new HumanTally();
+    this.tallies = this.players.map(() => new HumanTally());   // one per person (online: each player's own stats)
     this.winner = null;
     this.deck = []; this.crib = []; this.starter = null;
     this.cribFrom = new Map();
@@ -91,6 +97,12 @@ export class CribbageEngine {
     this.lastEvent = msg;
   }
   nxt(i) { return (i + 1) % this.n; }
+  /** This device's player's numbers for the lifetime stats. */
+  get tally() { return this.tallies[this.human]; }
+  /** A real person (on this device or another one), not a computer. */
+  isPerson(pi) { const p = this.players[pi]; return !!p && (p.human || p.remote); }
+  /** Talk to the player as "you"?  Only offline: an online log is read by everyone. */
+  _2nd(p) { return p.human && !this.online; }
   get nDiscard() { return this.n === 2 ? 2 : 1; }
   get over() { return this.winner !== null; }
 
@@ -104,15 +116,16 @@ export class CribbageEngine {
     this.say(`${p.name}: ${reason}  (+${pts}, total ${p.score})`);
     const pegKind = kind === "peg" || kind === "go" || kind === "heels";
     if (pegKind) this.lastScore = `${p.name}: ${reason}`;
-    if (p.human && pegKind) {
-      this.tally.pegPoints += pts;
-      if (kind === "peg") this.tally.highestPeg = Math.max(this.tally.highestPeg, pts);
+    if (this.isPerson(pi) && pegKind) {
+      const t = this.tallies[pi];
+      t.pegPoints += pts;
+      if (kind === "peg") t.highestPeg = Math.max(t.highestPeg, pts);
     }
     const won = p.score >= WIN_SCORE;
     if (won) {
       this.winner = pi;
       this.phase = "over";
-      this.say(`*** ${p.name} ${p.human ? "win" : "wins"} the game! ***`);
+      this.say(`*** ${p.name} ${this._2nd(p) ? "win" : "wins"} the game! ***`);
     }
     this._emit("award", { pi, pts, kind });
     return won;
@@ -153,7 +166,7 @@ export class CribbageEngine {
     this.cutResult = "done";
     this._emit("cutdeal", { cards: [...this.cutCards], dealer: this.dealer });
     const d = this.players[this.dealer];
-    this.say(`Low card deals: ${d.name} ${d.human ? "deal" : "deals"} first.`);
+    this.say(`Low card deals: ${d.name} ${this._2nd(d) ? "deal" : "deals"} first.`);
     return true;
   }
   /** Automatic cut (simulations / tests). */
@@ -190,39 +203,55 @@ export class CribbageEngine {
     this.handsPlayed++;
     this.showSteps = []; this.showI = -1; this.showCurrent = null;
     const d = this.players[this.dealer];
-    this.say(`--- Hand ${this.handsPlayed}: ${d.name} ${d.human ? "deal" : "deals"} ---`);
+    this.say(`--- Hand ${this.handsPlayed}: ${d.name} ${this._2nd(d) ? "deal" : "deals"} ---`);
     this.phase = "discard";
     this._resetPegState();
     this._emit("round");
   }
   aiDiscards() {
-    this.players.forEach((p, i) => {
-      if (p.human) return;
-      const disc = p.ai.chooseDiscards(p.hand, this.nDiscard, i === this.dealer, this.n);
-      for (const c of disc) p.hand.splice(p.hand.indexOf(c), 1);
-      this.crib.push(...disc);
-      for (const c of disc) this.cribFrom.set(c, i);
-      p.kept = [...p.hand];
-    });
+    this.players.forEach((p, i) => { if (!p.human && !p.remote) this.aiDiscardFor(i, false); });
     this._emit("discards", {});                      // report only (bubbles)
   }
-  humanDiscard(cards) {
-    const p = this.players[this.human];
-    if (cards.length !== this.nDiscard || !cards.every((c) => p.hand.includes(c))) throw new Error("bad discard");
+  /** A computer chooses its crib cards (also used when a computer takes over an online player's seat). */
+  aiDiscardFor(i, check = true) {
+    const p = this.players[i];
+    if (this.hasDiscarded(i) || !p.ai) return;
+    const disc = p.ai.chooseDiscards(p.hand, this.nDiscard, i === this.dealer, this.n);
+    for (const c of disc) p.hand.splice(p.hand.indexOf(c), 1);
+    this.crib.push(...disc);
+    for (const c of disc) this.cribFrom.set(c, i);
+    p.kept = [...p.hand];
+    if (check) this._allDiscarded();
+  }
+  hasDiscarded(pi) { return this.players[pi].kept.length > 0; }
+  _allDiscarded() {
+    if (this.phase === "discard" && this.players.every((_, i) => this.hasDiscarded(i))) this.phase = "cut";
+    return this.phase === "cut";
+  }
+  /** A person puts cards in the crib.  Returns false (and changes nothing) if the cards aren't allowed. */
+  discard(pi, cards) {
+    const p = this.players[pi];
+    if (this.phase !== "discard" || !p || this.hasDiscarded(pi) || !Array.isArray(cards) || cards.length !== this.nDiscard ||
+        new Set(cards).size !== cards.length || !cards.every((c) => p.hand.includes(c))) return false;
     for (const c of cards) p.hand.splice(p.hand.indexOf(c), 1);
     this.crib.push(...cards);
-    for (const c of cards) this.cribFrom.set(c, this.human);
+    for (const c of cards) this.cribFrom.set(c, pi);
     p.kept = [...p.hand];
-    const whose = this.dealer === this.human ? "your" : `${this.players[this.dealer].name}'s`;
-    this.say(`You put ${cardsText(cards)} in ${whose} crib.`);
-    this.phase = "cut";
+    const d = this.players[this.dealer];
+    if (this._2nd(p)) this.say(`You put ${cardsText(cards)} in ${this.dealer === pi ? "your" : `${d.name}'s`} crib.`);
+    else if (this.online) this.say(`${p.name} ${cards.length > 1 ? "puts 2 cards" : "puts a card"} in ${this.dealer === pi ? "their own" : `${d.name}'s`} crib.`);
+    this._allDiscarded();
+    return true;
+  }
+  humanDiscard(cards) {
+    if (!this.discard(this.human, cards)) throw new Error("bad discard");
   }
   /** The player to the dealer's right cuts for the starter. */
   get cutter() { return (this.dealer - 1 + this.n) % this.n; }
   cutStarter() {
     this.starter = this.deck.splice(this.deckRng.randrange(this.deck.length), 1)[0];
     const c = this.players[this.cutter];
-    this.say(`${c.name} ${c.human ? "cut" : "cuts"} - starter card: ${cardName(this.starter)}`);
+    this.say(`${c.name} ${this._2nd(c) ? "cut" : "cuts"} - starter card: ${cardName(this.starter)}`);
     this._emit("starter", { card: this.starter, dealer: this.dealer, cutter: this.cutter });
     if (RANK[this.starter] === 11 && this.award(this.dealer, 2, "His Heels (Jack cut) for 2", "heels")) return true;
     return false;
@@ -274,7 +303,7 @@ export class CribbageEngine {
     const legal = this.legal(this.turn);
     if (!legal.length) {
       if (this.saidGo.has(this.turn)) { this.turn = this.nxt(this.turn); return "quick"; }
-      if (p.human) { this.awaiting = "go"; return "human_go"; }
+      if (p.human || p.remote) { this.awaiting = "go"; return "human_go"; }
       this.saidGo.add(this.turn);
       this._emit("go", { pi: this.turn });
       this.say(`${p.name}: Go`);
@@ -282,7 +311,7 @@ export class CribbageEngine {
       this.turn = this.nxt(this.turn);
       return "acted";
     }
-    if (p.human) { this.awaiting = "play"; return "human_play"; }
+    if (p.human || p.remote) { this.awaiting = "play"; return "human_play"; }
     const card = p.ai.choosePlay(p.pegHand, [...this.seq], this.count, this.unseenFor(this.turn),
       this.players[this.nxt(this.turn)].pegHand.length, this.n);
     this.playCard(this.turn, card);
@@ -304,7 +333,7 @@ export class CribbageEngine {
     this.played.push(card);
     this.count += VAL[card];
     this.prevSeq = [];
-    this.lastPlay = `${p.name} ${p.human ? "play" : "plays"} ${cardName(card)}  -  count ${this.count}`;
+    this.lastPlay = `${p.name} ${this._2nd(p) ? "play" : "plays"} ${cardName(card)}  -  count ${this.count}`;
     this.lastScore = "";
     this.say(this.lastPlay);
     const [pts, reasons] = pegScore(this.seq);
@@ -314,21 +343,115 @@ export class CribbageEngine {
     if (this.count === 31) this._resetCount();
     this.turn = this.nxt(pi);
   }
-  humanPlay(card) {
-    if (this.awaiting !== "play" || !this.legal(this.human).includes(card)) return false;
+  humanPlay(card) { return this.seatPlay(this.human, card); }
+  humanGo() { return this.seatGo(this.human); }
+  /** A person plays a card on their turn.  false = not allowed (nothing changes). */
+  seatPlay(pi, card) {
+    if (this.phase !== "peg" || this.awaiting !== "play" || this.turn !== pi || !this.legal(pi).includes(card)) return false;
     this.awaiting = null;
-    this.playCard(this.human, card);
+    this.playCard(pi, card);
     return true;
   }
-  humanGo() {
-    if (this.awaiting !== "go") return false;
+  seatGo(pi) {
+    if (this.phase !== "peg" || this.awaiting !== "go" || this.turn !== pi) return false;
+    const p = this.players[pi];
     this.awaiting = null;
-    this.saidGo.add(this.human);
-    this._emit("go", { pi: this.human });
-    this.say("You: Go");
-    this.lastScore = "You say Go";
+    this.saidGo.add(pi);
+    this._emit("go", { pi });
+    this.say(this._2nd(p) ? "You: Go" : `${p.name}: Go`);
+    this.lastScore = this._2nd(p) ? "You say Go" : `${p.name} says Go`;
     this.turn = this.nxt(this.turn);
     return true;
+  }
+
+  // ----- online play: moves as data, and what each seat may see -----
+  /**
+   * A person's move as plain data (it can travel between devices):
+   *   { type: "cut", index } | { type: "discard", cards } | { type: "play", card } | { type: "go" }
+   * Returns true if it was made, false if it isn't allowed right now (nothing changes).
+   */
+  apply(pi, a) {
+    if (!a || typeof a !== "object" || !this.isPerson(pi) || this.over) return false;
+    if (a.type === "cut") return this.phase === "cutdeal" && this.cutResult === null && Number.isInteger(a.index) && this.pickCut(pi, a.index);
+    if (a.type === "discard") return this.discard(pi, a.cards);
+    if (a.type === "play") return this.seatPlay(pi, a.card);
+    if (a.type === "go") return this.seatGo(pi);
+    return false;
+  }
+
+  /**
+   * Everything seat `seat` may see, as plain data.  Cards it may not see are -1 (the number of
+   * cards still shows).  Other players' kept cards are shown once they have all been played.
+   */
+  viewFor(seat, { log = true } = {}) {
+    const hide = (a) => a.map(() => -1);
+    const revealKept = this.phase === "peg_done" || this.phase === "show" || (this.phase === "over" && this.showCurrent !== null);
+    const cribStep = this.showSteps.findIndex(([, k]) => k === "crib");
+    const cribOpen = this.showCurrent !== null && cribStep >= 0 && this.showI >= cribStep;
+    const picked = new Set(this.cutPicks.values());
+    const v = {
+      v: 1, seat, n: this.n, levels: [...this.levels], difficulty: this.difficulty, online: this.online,
+      dealer: this.dealer, phase: this.phase, winner: this.winner, handsPlayed: this.handsPlayed,
+      lastEvent: this.lastEvent, lastPlay: this.lastPlay, lastScore: this.lastScore,
+      players: this.players.map((p, i) => {
+        const mine = i === seat;
+        return {
+          name: p.name, color: p.color, level: p.level, person: this.isPerson(i),
+          score: p.score, back: p.back, lastGain: p.lastGain,
+          hand: mine ? [...p.hand] : hide(p.hand),
+          dealt: mine ? [...p.dealt] : [],
+          kept: mine || revealKept ? [...p.kept] : hide(p.kept),
+          pegHand: mine ? [...p.pegHand] : hide(p.pegHand),
+        };
+      }),
+      crib: cribOpen ? [...this.crib] : hide(this.crib),
+      cribFrom: [...this.cribFrom].filter(([, from]) => from === seat),
+      starter: this.starter, deckLen: this.deck.length,
+      cutDeck: this.cutDeck.map((c, i) => (picked.has(i) ? c : -1)),
+      cutPicks: [...this.cutPicks], cutResult: this.cutResult, cutCards: [...this.cutCards],
+      seq: [...this.seq], prevSeq: [...this.prevSeq], count: this.count, lastPlayer: this.lastPlayer,
+      saidGo: [...this.saidGo], turn: this.turn, played: [...this.played], awaiting: this.awaiting,
+      showSteps: this.showSteps.map((s) => [...s]), showI: this.showI,
+      showCurrent: this.showCurrent === null ? null : JSON.parse(JSON.stringify(this.showCurrent)),
+      showCommitted: this.showCommitted,
+      tally: { ...this.tallies[seat] },
+    };
+    if (log) v.log = this.log.slice(-40);
+    return v;
+  }
+
+  /** Become what a view shows (another device's game, as seen from seat view.seat). */
+  loadView(v) {
+    const seat = v.seat;
+    if (this.players.length !== v.players.length) this.players = v.players.map((q) => new Player(q.name, true, q.color));
+    v.players.forEach((q, i) => {
+      const p = this.players[i];
+      Object.assign(p, {
+        name: q.name, color: q.color, level: q.level, human: i === seat, remote: q.person && i !== seat, ai: null,
+        score: q.score, back: q.back, lastGain: q.lastGain,
+        hand: [...q.hand], dealt: [...q.dealt], kept: [...q.kept], pegHand: [...q.pegHand],
+      });
+    });
+    Object.assign(this, {
+      n: v.n, human: seat, levels: [...v.levels], difficulty: v.difficulty, online: v.online,
+      dealer: v.dealer, phase: v.phase, winner: v.winner, handsPlayed: v.handsPlayed,
+      lastEvent: v.lastEvent, lastPlay: v.lastPlay, lastScore: v.lastScore,
+      crib: [...v.crib], cribFrom: new Map(v.cribFrom), starter: v.starter, deck: new Array(v.deckLen).fill(-1),
+      cutDeck: [...v.cutDeck], cutPicks: new Map(v.cutPicks), cutResult: v.cutResult, cutCards: [...v.cutCards],
+      seq: [...v.seq], prevSeq: [...v.prevSeq], count: v.count, lastPlayer: v.lastPlayer,
+      saidGo: new Set(v.saidGo), turn: v.turn, played: [...v.played], awaiting: v.awaiting,
+      showSteps: v.showSteps.map((s) => [...s]), showI: v.showI, showCurrent: v.showCurrent, showCommitted: v.showCommitted,
+    });
+    if (!this.tallies || this.tallies.length !== v.n) this.tallies = this.players.map(() => new HumanTally());
+    Object.assign(this.tallies[seat], v.tally);
+    if (v.log) this.log = [...v.log];
+  }
+
+  /** A copy of another device's game, seen from view.seat (online guests). */
+  static fromView(v) {
+    const e = new CribbageEngine(v.n, "Medium", { online: true });
+    e.loadView(v);
+    return e;
   }
 
   // ----- the show -----
@@ -359,11 +482,12 @@ export class CribbageEngine {
     this.showCommitted = true;
     const [pi, kind, cards, items, total] = this.showCurrent;
     const p = this.players[pi];
+    const person = this.isPerson(pi);
     this._emit("show", { pi, kind, cards: [...cards], items, total, starter: this.starter,
       base: scoreHand(cards, null, kind === "crib") });
     const label = kind === "hand" ? "hand" : "crib";
-    if (p.human) {
-      const t = this.tally;
+    if (person) {
+      const t = this.tallies[pi];
       if (kind === "hand") {
         t.hands++;
         t.handPoints += total;

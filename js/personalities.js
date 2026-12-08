@@ -78,7 +78,7 @@ export class Personalities {
 
   personality(pi) {
     const p = this.engine.players[pi];
-    return p.human || isPet(p.name) ? {} : { ...EVERYONE, ...(PERSONALITIES[baseName(p.name)] || {}) };   // pets never talk
+    return p.human || p.remote || isPet(p.name) ? {} : { ...EVERYONE, ...(PERSONALITIES[baseName(p.name)] || {}) };   // pets never talk
   }
   /** "thinking..." text while this computer decides. */
   thinking(pi) { return this.personality(pi).thinking || "thinking..."; }

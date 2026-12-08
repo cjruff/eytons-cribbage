@@ -6,6 +6,8 @@ import { BOARD_STYLES, SPEEDS, CARD_BACKS, BACK_PRESETS, PEG_PALETTE, PRESET_OPP
 import { STAT_ROWS } from "../stats.js";
 import { ACHIEVEMENTS, CATEGORIES, TIER_NAMES, MEDAL_COLORS, MEDAL_DARK, medalImage } from "../achievements.js";
 import { openWindow, confirmBox, messageBox, h, esc, pickColour } from "./windows.js";
+import { ONLINE_ENABLED, onlineUnlocked, toggleOnlineUnlock } from "../online.js";
+import { playOnlineWindow } from "../online-ui.js";
 
 export const APP_TITLE = "Eyton's Cribbage";
 export const BUG_EMAIL = "me@coreyruff.com";
@@ -227,15 +229,45 @@ export function newGameWindow(app, { startup = false } = {}) {
   renderCpus();
 
   const board = h("select", { "aria-label": "Board" }, ...BOARD_STYLES.map((b) => h("option", { value: b, selected: b === s.board }, b)));
-  const deal = () => {
+  /** The choices on this window as settings (null if two players have the same peg colour). */
+  const choices = () => {
     const used = colors.slice(0, players);
-    if (new Set(used).size < used.length) { messageBox("Peg colours", "Please give each player a different peg colour."); return; }
+    if (new Set(used).size < used.length) { messageBox("Peg colours", "Please give each player a different peg colour."); return null; }
     const spare = palette.filter((c) => !used.includes(c));
     const lv = opps.map((nm, i) => forcedLevel(nm) || levels[i]);
-    const next = { ...s, players, levels: lv, colors: [...used, ...spare.slice(0, 3 - players)], board: board.value, cpu_names: [...opps], difficulty: lv[0] };
+    return { ...s, players, levels: lv, colors: [...used, ...spare.slice(0, 3 - players)], board: board.value, cpu_names: [...opps], difficulty: lv[0] };
+  };
+  const deal = () => {
+    const next = choices();
+    if (!next) return;
     win.close();
     app.startGame(next);
   };
+  // Play Online (hidden behind a tester unlock until ONLINE_ENABLED is switched on in online.js)
+  const onlineBtn = h("button.online-btn.ga-online", { type: "button", on: { click: () => {
+    if (!onlineUnlocked()) return;
+    const next = choices();
+    if (!next) return;
+    win.close();
+    playOnlineWindow(app, next);
+  } } });
+  const paintOnline = () => {
+    const on = onlineUnlocked();
+    onlineBtn.disabled = !on;
+    onlineBtn.textContent = on ? "Play Online" : "Play Online - coming soon";
+  };
+  paintOnline();
+  // Testers: tap the credit line 5 times to turn Play Online on (or off) on this device
+  let taps = 0, tapTimer = 0;
+  const credit = h("p.credit.ga-credit", { on: { click: () => {
+    clearTimeout(tapTimer);
+    tapTimer = setTimeout(() => { taps = 0; }, 2500);
+    if (++taps < 5 || ONLINE_ENABLED) return;
+    taps = 0;
+    const on = toggleOnlineUnlock();
+    paintOnline();
+    messageBox("Play Online", on ? "Play Online is turned on for this device (for testing)." : "Play Online is turned off again on this device.");
+  } } }, "Code: © Corey J Ruff");
   const more = (label, fn) => h("button.more", { type: "button", on: { click: fn } }, label);
   const body = h("div.setup-card", {},
     h("img.hero.ga-hero", { src: "assets/eyton-setup.webp", alt: "Eyton, a cat holding cards at a cribbage board" }),
@@ -248,11 +280,12 @@ export function newGameWindow(app, { startup = false } = {}) {
     h("div.ga-cpus", {}, field("Computer players", cpuBox)),
     h("p.hint.ga-hint", {}, "Skill only changes how well a computer plays, never the cards. Tap a peg to change its colour."),
     h("button.deal.ga-deal", { type: "button", on: { click: deal } }, "Deal"),
+    onlineBtn,
     h("div.mores.ga-mores", {},
       more("Achievements", () => achievementsWindow(app, [])), more("Stats", () => statsWindow(app)),
       more("Settings", () => settingsWindow(app)), more("Players", () => playersWindow(app)),
       more("How to Play", () => helpWindow()), more("About", () => aboutWindow())),
-    h("p.credit.ga-credit", {}, "Code: © Corey J Ruff"));
+    credit);
   const win = openWindow({ title: "New Game", width: "min(560px, 96vw)", cls: "setup", backCls: "setup-back", body, buttons: [],
     onClose: () => { if (startup) app.table.requestRedraw(); } });
   return win;
