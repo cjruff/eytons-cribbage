@@ -38,6 +38,7 @@ export const DEFAULT_SETTINGS = {
   cpu_names: ["", ""],                 // blank = use the computer's peg colour as its name
   card_back: "Eyton",
   card_back_color: "#1b2a4a",          // Navy
+  peg_glow: true,                      // pegs glow softly so they're easier to find on the board
 };
 
 const isList = (v, n) => Array.isArray(v) && v.length === n;
@@ -54,6 +55,7 @@ export function normalizeSettings(raw) {
   if (!CARD_BACKS.includes(s.card_back)) s.card_back = "Eyton";
   const cbc = s.card_back_color;
   if (!(typeof cbc === "string" && cbc.length === 7 && cbc.startsWith("#"))) s.card_back_color = "#1b2a4a";
+  s.peg_glow = s.peg_glow !== false;
   if (!(isList(s.cpu_names, 2) && s.cpu_names.every((x) => typeof x === "string"))) s.cpu_names = ["", ""];
   const cl = s.colors;
   if (!(isList(cl, 3) && cl.every((x) => x in PEG_PALETTE) && new Set(cl).size === 3)) s.colors = [...DEFAULT_PEG_COLORS];

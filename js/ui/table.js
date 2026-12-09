@@ -90,6 +90,12 @@ function loadImage(src) {
   });
 }
 
+/** A glow colour for a peg: its own colour, lightened so it shows on dark wood. */
+function glowRGB(hex) {
+  const n = parseInt(String(hex).slice(1), 16) || 0;
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((v) => Math.round(v + (255 - v) * 0.55));
+}
+
 /** First of several files that loads (e.g. a .webp, else a .png you dropped in). */
 async function loadFirst(paths) {
   for (const p of paths) { const img = await loadImage(p); if (img) return img; }
@@ -127,6 +133,7 @@ export class Table {
     this.overlay = null;
     this.net = null;            // online game: the controller from online-ui.js (null = playing alone)
     this._bind();
+    this._initGlow();
     // Online host: after any of these moves the game along, send each guest their view.
     for (const m of ["humanCut", "_aiCut", "cutAgain", "beginRound", "doDiscard", "_cut", "pegLoop", "humanPlay", "humanGo",
       "showStep", "_askCount", "finishGame", "remoteMove", "takeOver", "_ready"]) {
@@ -730,6 +737,7 @@ export class Table {
     this.drawOpponents();
     this.drawCenter();
     this.drawHumanArea();
+    if (this.overlay !== null) this.glowPegs = [];      // nothing glowing through the count / results panels
     if (this.overlay === "breakdown") { this.p.hotspots = []; this.drawBreakdown(); }
     else if (this.overlay === "gameover") { this.p.hotspots = []; this.drawGameover(); }
     if (this.overlay === null) this.drawDrag(); else this.drag = null;
@@ -1031,14 +1039,56 @@ export class Table {
       ctx.fillStyle = fill; ctx.fill();
       if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
     };
+    if (this.glowPegs) this.glowPegs.push({ x: cx, y: cy, r: pr, color, front });
     circ(cx + sh * 0.7, cy + sh, pr, "#2a1708");
     circ(cx, cy, pr, color, "#111", Math.max(1, sc * (front ? 1.8 : 1)));
     ctx.beginPath();
     ctx.ellipse(cx - pr * 0.25, cy - pr * 0.35, pr * 0.2, pr * 0.2, 0, 0, Math.PI * 2);
     ctx.fillStyle = shade(color, 1.6); ctx.fill();
   }
+  // ----- glowing pegs: a soft pulse drawn on a see-through canvas over the table, so the
+  //       table itself isn't redrawn for it (easy on phone batteries) -----
+  _initGlow() {
+    const c = document.createElement("canvas");
+    c.className = "peg-glow";
+    Object.assign(c.style, { position: "fixed", left: "0", top: "0", width: "0", height: "0", pointerEvents: "none", zIndex: "5" });
+    this.canvas.after(c);
+    this.glowCanvas = c;
+    this.glowPegs = [];                                // where the last redraw put the pegs (screen pixels)
+    setInterval(() => this._drawGlow(), 66);           // about 15 times a second
+  }
+  _drawGlow() {
+    const c = this.glowCanvas, m = this.canvas, ctx = c.getContext("2d");
+    const on = this.settings && this.settings.peg_glow !== false && !document.hidden && this.glowPegs.length && m.offsetParent !== null;
+    if (!on) { if (c.width) { c.width = 0; c.height = 0; } return; }
+    const r = m.getBoundingClientRect();
+    if (c.width !== m.width || c.height !== m.height) { c.width = m.width; c.height = m.height; }
+    const st = c.style, px = (v) => `${v}px`;
+    if (st.left !== px(r.left)) st.left = px(r.left);
+    if (st.top !== px(r.top)) st.top = px(r.top);
+    if (st.width !== px(r.width)) { st.width = px(r.width); st.height = px(r.height); }
+    ctx.clearRect(0, 0, c.width, c.height);
+    const pulse = 0.5 + 0.5 * Math.sin((performance.now() / 1000) * Math.PI * 2 / 2.4);   // one slow breath every 2.4 s
+    for (const g of this.glowPegs) {
+      // a halo AROUND the peg (the peg itself stays crisp): brightest at its edge, fading outwards
+      const a = (g.front ? 1 : 0.6) * (0.5 + 0.45 * pulse);
+      const [R, G, B] = glowRGB(g.color);
+      const inner = g.r * 1.08, outer = g.r * (2.8 + 0.7 * pulse);
+      const grad = ctx.createRadialGradient(g.x, g.y, inner, g.x, g.y, outer);
+      grad.addColorStop(0, `rgba(${R},${G},${B},${a})`);
+      grad.addColorStop(0.35, `rgba(${R},${G},${B},${a * 0.55})`);
+      grad.addColorStop(1, `rgba(${R},${G},${B},0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(g.x, g.y, outer, 0, Math.PI * 2);
+      ctx.arc(g.x, g.y, inner, 0, Math.PI * 2, true);     // leave the peg uncovered
+      ctx.fill("evenodd");
+    }
+  }
+
   drawPegs() {
     const e = this.engine, g = this.geometry();
+    this.glowPegs = [];
     if (this.anim && now() - this.anim.t0 >= this.anim.dur) {
       this.pegDisp[this.anim.k] = [this.anim.fixed, this.anim.to];
       this.anim = null;
@@ -1098,15 +1148,30 @@ export class Table {
   }
   thinkText(i) { return this.engine.players[i].remote ? "their turn..." : this.personality(i).thinking || "thinking..."; }
 
+  /**
+   * Where each player's score card goes (top of the card, by player number).  The opponents are
+   * at the top, in turn order; your own card is last, nearest your cards - on a computer it sits
+   * at the very bottom with the game log above it.
+   */
+  sideSlots() {
+    const e = this.engine, S = this.L.side, ch = S.ch[e.n];
+    const y0 = S.top + S.head + (S.phone ? 6 : 10);
+    const slots = new Map();
+    for (let k = 1; k < e.n; k++) slots.set((e.human + k) % e.n, y0 + (k - 1) * ch);
+    const stacked = y0 + (e.n - 1) * ch;
+    slots.set(e.human, S.phone || !S.log ? stacked : Math.max(stacked, S.bottom - ch + 8));
+    return slots;
+  }
+
   /** Phone sidebar: name across the top, small portrait, big score; no log. */
   _drawSidebarPhone() {
     const e = this.engine, S = this.L.side, x1 = S.x1, x2 = S.x2;
     this.rrect(x1, S.top, x2, S.top + S.head, 10, { fill: shade(this.bg, 0.7), outline: shade(this.bg, 1.3) });
     this.text((x1 + x2) / 2, S.top + S.head / 2, "Score (121)", 14, true, "#f4e9c8");
-    let y = S.top + S.head + 6;
-    const ch = S.ch[e.n];
+    const ch = S.ch[e.n], slots = this.sideSlots();
     const dealerKnown = !(e.phase === "cutdeal" && e.cutResult !== "done");
     e.players.forEach((p, i) => {
+      const y = slots.get(i);
       const active = e.phase === "peg" && e.turn === i && !e.over;
       this.rrect(x1, y, x2, y + ch - 6, 12, { fill: shade(this.bg, active ? 0.5 : 0.7), outline: active ? "#f4c542" : shade(this.bg, 1.3), width: this.W(active ? 3 : 1) });
       this.text(x1 + 10, y + 16, p.name, 15, true, "white", "w");
@@ -1119,7 +1184,6 @@ export class Table {
       }
       if (active && !p.human && this.busy) this.text(x2 - 10, py + 40, this.thinkText(i), 10, false, "#f4e9c8", "e");
       this.text(x2 - 10, Math.min(y + ch - 30, py + S.ph - 14), String(p.score), 32, true, "white", "e");
-      y += ch;
     });
   }
 
@@ -1128,10 +1192,10 @@ export class Table {
     const e = this.engine, S = this.L.side, x1 = S.x1, x2 = S.x2, top = S.top;
     this.rrect(x1, top, x2, top + S.head, 10, { fill: shade(this.bg, 0.7), outline: shade(this.bg, 1.3) });
     this.text((x1 + x2) / 2, top + S.head / 2, "Score  (to 121)", 15, true, "#f4e9c8");
-    let y = top + S.head + 10;
-    const ch = S.ch[e.n];
+    const ch = S.ch[e.n], slots = this.sideSlots();
     const dealerKnown = !(e.phase === "cutdeal" && e.cutResult !== "done");
     e.players.forEach((p, i) => {
+      const y = slots.get(i);
       const active = e.phase === "peg" && e.turn === i && !e.over;
       this.rrect(x1, y, x2, y + ch - 8, 12, { fill: shade(this.bg, active ? 0.5 : 0.7), outline: active ? "#f4c542" : shade(this.bg, 1.3), width: this.W(active ? 3 : 1) });
       const pw = S.pw || (ch - 24) * 0.78, ph = S.ph || ch - 24;
@@ -1145,18 +1209,19 @@ export class Table {
       }
       if (active && !p.human && this.busy) this.text(tx, y + 82, this.thinkText(i), 11, false, "#f4e9c8", "w", { width: x2 - tx - 6 });
       this.text(x2 - 12, y + ch - 30, String(p.score), 32, true, "white", "e");
-      y += ch;
     });
     if (!S.log) return;
-    const ly = y + 4;
-    this.rrect(x1, ly, x2, S.bottom, 12, { fill: shade(this.bg, 0.7), outline: shade(this.bg, 1.3) });
+    // the log fills the space between the opponents and your card
+    const ly = slots.get((e.human + e.n - 1) % e.n) + ch - 4, lb = slots.get(e.human) - 8;
+    if (lb - ly < 60) return;
+    this.rrect(x1, ly, x2, lb, 12, { fill: shade(this.bg, 0.7), outline: shade(this.bg, 1.3) });
     this.text(x1 + 12, ly + 16, "Game log  (newest first)", 13, true, "#f4e9c8", "w");
     let yy = ly + 34;
     const width = x2 - x1 - 24;
     for (let i = e.log.length - 1; i >= 0; i--) {
       const lines = this.p.wrap(e.log[i], 12, false, width);
       const hh = lines.length * 12 * 1.28;
-      if (yy + hh > S.bottom - 8) break;
+      if (yy + hh > lb - 8) break;
       this.text(x1 + 12, yy, e.log[i], 12, false, "#e9efe9", "nw", { width });
       yy += hh + 4;
     }
@@ -1165,12 +1230,12 @@ export class Table {
   drawBubbles() {
     if (!this.session) return;
     if (this.L.side.phone) { this._drawBubblesPhone(); return; }
-    const e = this.engine, S = this.L.side, ch = S.ch[e.n];
+    const e = this.engine, S = this.L.side, ch = S.ch[e.n], slots = this.sideSlots();
     for (const [pi, { line }] of this.session.voices.active()) {
       if (pi >= e.n) continue;
       const x1 = S.x1 + 2, x2 = S.x2 - 2, w = x2 - x1;
       const th = this.p.wrap(line, 15, true, w - 24).length * 15 * 1.28;
-      const cardBottom = S.top + S.head + 10 + pi * ch + ch - 8;
+      const cardBottom = slots.get(pi) + ch - 8;
       const tailX = S.x1 + 8 + (S.pw || (ch - 24) * 0.78) / 2;
       let y1 = cardBottom + 12, y2 = y1 + th + 24;
       if (y2 > S.bottom) { y2 = cardBottom - (S.ph || ch - 24) + 4; y1 = y2 - th - 24; }    // no room below: above instead
@@ -1187,13 +1252,13 @@ export class Table {
 
   /** Phone: the bubble sits to the left of the speaker's score card, pointing at it. */
   _drawBubblesPhone() {
-    const e = this.engine, S = this.L.side, ch = S.ch[e.n];
+    const e = this.engine, S = this.L.side, slots = this.sideSlots();
     for (const [pi, { line }] of this.session.voices.active()) {
       if (pi >= e.n) continue;
       const x2 = S.x1 - 14, x1 = Math.max(this.L.midL, x2 - 330), w = x2 - x1;
       const lines = this.p.wrap(line, 15 * this.ts, true, w - 28);
       const th = lines.length * 15 * this.ts * 1.28;
-      const cy = S.top + S.head + 6 + pi * ch + 52 + S.ph / 2;
+      const cy = slots.get(pi) + 52 + S.ph / 2;
       let y1 = cy - th / 2 - 12, y2 = cy + th / 2 + 12;
       if (y1 < 4) { y2 += 4 - y1; y1 = 4; }
       const lw = Math.max(1, Math.trunc(2 * this.p.sc));

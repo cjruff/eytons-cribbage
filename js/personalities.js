@@ -22,6 +22,7 @@ export const EVERYONE = { see_one: SEE_ONE, double_run_five: "Double run of 5 fo
 const CRAZY = "I'm going to hold this crazy";
 const HIND_TIT = "Well, I'm sucking hind tit!";
 const FORTNITE = "I'd beat you at Fortnite";
+const ALL_EVEN = "All even cards";
 export const PERSONALITIES = {
   grandpa: {
     double_run: "You get more double runs than anyone I know",
@@ -32,6 +33,7 @@ export const PERSONALITIES = {
     win: "Hot Damn!",
     hind_tit: HIND_TIT,
     see_one: SEE_ONE,
+    all_even: ALL_EVEN,
   },
   grandma: {
     crib_five: "You put a 5 in the crib?!?!",
@@ -41,13 +43,14 @@ export const PERSONALITIES = {
     skunked_by_you: "You skunked me!  Here's 50 cents.",
     crazy: CRAZY,
     see_one: SEE_ONE,
+    all_even: ALL_EVEN,
   },
   larry: { hind_tit: HIND_TIT, lose: "Waaaaah, I don't like to lose", zero_count: "Oh Fiddle sticks", son: "My son was always far superior at this game than I", see_one: SEE_ONE },
   alex: { devil: "The Devil", start: NEVER_PLAYED, lose: ["Well, we don't play this at Widener", FORTNITE] },   // one or the other
   jack: { devil: "The Devil", start: NEVER_PLAYED, lose: FORTNITE, thinking: "duuuuur..." },
   lori: { start: NEVER_PLAYED, lose: NEVER_PLAYED, sixty_nine: "Heeeeey" },
   corey: { see_one: SEE_ONE, devil: "The Devil" },
-  sue: { hind_tit: HIND_TIT, see_one: SEE_ONE, crazy: CRAZY, son: "My son was always far superior at this game than I" },
+  sue: { hind_tit: HIND_TIT, see_one: SEE_ONE, crazy: CRAZY, all_even: ALL_EVEN, son: "My son was always far superior at this game than I" },
 };
 
 /**
@@ -186,6 +189,9 @@ export class Personalities {
         }
       }
       if (d.total === 0) this.say(d.pi, "zero_count");
+      // Grandma / Sue / Grandpa: anyone's hand or crib (theirs too) scores nothing while holding only
+      // even cards (2, 4, 6, 8, 10, Q; the starter doesn't count).  Said after "Oh Sugar", so it wins.
+      if (d.total === 0 && Array.isArray(d.cards) && d.cards.length && d.cards.every((c) => RANK[c] % 2 === 0)) for (let i = 0; i < e.n; i++) this.say(i, "all_even");
       if (d.kind === "crib" && this.round) this._highHand();
     } else if (ev === "starter" && RANK[d.card] === 1) {
       this.say(d.cutter, "cut_ace");

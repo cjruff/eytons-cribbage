@@ -505,3 +505,25 @@ test("Jack loses: I'd beat you at Fortnite; Alex picks Widener or Fortnite", () 
     assert.deepEqual(said, [line], who);
   }
 });
+
+test("Grandma / Sue / Grandpa: \"All even cards\" when anyone's zero hand or crib holds only even cards", () => {
+  const even = [card(2), card(4, 1), card(8, 2), card(12, 3)];          // 2, 4, 8, Q
+  const run = (names, d) => {
+    const said = [];
+    const e = voiceGame(names);
+    new Personalities(e, (pi, l) => said.push(`${e.players[pi].name}: ${l}`)).onEvent("show", { items: [], ...d });
+    return said;
+  };
+  // your zero hand of evens: Grandpa and Grandma both say it
+  assert.deepEqual(run(["You", "Grandpa", "Grandma"], { pi: 0, kind: "hand", total: 0, cards: even }).sort(),
+    ["Grandma: All even cards", "Grandpa: All even cards"]);
+  // Grandma's own crib: she says it too (after "Oh Sugar", so it's the bubble that shows)
+  const own = run(["You", "Grandma"], { pi: 1, kind: "crib", total: 0, cards: even });
+  assert.deepEqual(own, ["Grandma: Oh Sugar", "Grandma: All even cards"]);
+  // Sue too; Larry doesn't have the line
+  assert.deepEqual(run(["You", "Sue", "Larry"], { pi: 2, kind: "hand", total: 0, cards: even }),
+    ["Larry: Oh Fiddle sticks", "Sue: All even cards"]);
+  // an odd card (a Jack, an Ace...), or any points: nothing
+  assert.deepEqual(run(["You", "Grandpa"], { pi: 0, kind: "hand", total: 0, cards: [card(2), card(4), card(8), card(11)] }), []);
+  assert.deepEqual(run(["You", "Grandpa"], { pi: 0, kind: "hand", total: 2, cards: [card(2), card(2, 1), card(8), card(12)] }), []);
+});

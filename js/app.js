@@ -281,6 +281,7 @@ class App {
       ] },
       { label: "View", items: () => [
         { label: "Full Screen", key: "F11", checked: !!document.fullscreenElement, act: () => this.setFullscreen(!document.fullscreenElement) },
+        { label: "Glowing Pegs", checked: s().peg_glow !== false, act: () => this.updateSettings({ peg_glow: s().peg_glow === false }) },
       ] },
       { label: "Help", items: () => [
         { label: "How to Play", act: () => helpWindow() },

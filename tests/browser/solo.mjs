@@ -9,7 +9,8 @@ const checks = [];
 try {
   const p = await openPlayer(env, 'Corey', '');
   const btn = await p.locator('.win.setup button.online-btn').textContent();
-  checks.push([`Play Online is "coming soon" without the unlock ("${btn}")`, /coming soon/.test(btn) && await p.locator('.win.setup button.online-btn').isDisabled()]);
+  const { ONLINE_ENABLED } = await import('../../js/online.js');
+  checks.push([`Play Online button: "${btn}"`, ONLINE_ENABLED ? btn === 'Play Online' : /coming soon/.test(btn)]);
   if (players === 3) await p.locator('.win.setup .seg button', { hasText: '3' }).click();
   await p.locator('.win.setup button.deal').click();
   const before = await p.evaluate(() => app.stats.aggregate().games_played);
