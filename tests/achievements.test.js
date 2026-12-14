@@ -572,8 +572,8 @@ test("Dec 14 2026: Lame Hands, Double Run Train / Freight Train, Fifteen-Win, 2 
   assert.equal(chump(1, 2), 0);           // pegged other points too
 });
 
-test("hind tit: only when trailing 2nd place by more than 5", () => {
-  for (const [scores, says] of [[[40, 34, 29], false], [[40, 35, 29], true], [[40, 35, 30], false]]) {
+test("hind tit: only when trailing 2nd place by 25 or more", () => {
+  for (const [scores, says] of [[[60, 54, 30], false], [[60, 55, 30], true], [[60, 35, 10], true], [[40, 35, 29], false]]) {
     const said = [];
     const e = voiceGame(["You", "Larry", "Sue"], scores);
     const v = new Personalities(e, (pi, l) => said.push(`${e.players[pi].name}: ${l}`));
