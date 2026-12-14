@@ -9,7 +9,8 @@
 //   • handles people dropping out (see MULTIPLAYER.md)
 import { HostRoom, GuestRoom, newRoomCode, cleanCode, linkName } from "./online.js";
 import { openWindow, confirmBox, windowOpen, h } from "./ui/windows.js";
-import { computerNames, computerLevels, isPreset, baseName } from "./settings.js";
+import { computerNames, computerLevels, isPreset, baseName, forcedLevel, FAMILY_OPPONENTS, PET_OPPONENTS } from "./settings.js";
+import { DIFFICULTIES } from "./ai.js";
 
 const LOST_WAIT = 20000;          // host: ask about a dropped player after this long
 const HOST_WAIT = 60;             // guest: seconds to wait for a dropped host
@@ -178,14 +179,41 @@ export class NetGame {
 }
 
 // ------------------------------------------------------------- windows
-function seatList(seats, meIdx) {
+function seatPic(st) {
+  return st.photo ? h("img.seat-pic", { src: st.photo, alt: "" })
+    : isPreset(st.name) ? h("img.seat-pic", { src: `assets/portraits/${encodeURIComponent(baseName(st.name))}.webp`, alt: "" })
+    : h("span.seat-pic.blank", {}, (st.name || "?").slice(0, 1).toUpperCase());
+}
+
+/**
+ * Host lobby: an open seat the host can still change - which computer opponent sits there
+ * and how well it plays (used if nobody joins that seat).  onPick(name, level).
+ */
+function openSeatEditor(app, seats, i, onPick) {
+  const st = seats[i];
+  const taken = seats.filter((x, k) => k !== i && (x.kind === "open" || x.kind === "cpu")).map((x) => (x.name || "").toLowerCase());
+  const opt = (nm) => h("option", { value: nm, selected: nm.toLowerCase() === (st.name || "").toLowerCase(), disabled: taken.includes(nm.toLowerCase()) }, nm);
+  const custom = app.store.opponents();
+  const known = [...custom, ...FAMILY_OPPONENTS, ...PET_OPPONENTS].map((x) => x.toLowerCase());
+  const who = h("select.opp-pick", { "aria-label": `Computer player ${i}` },
+    ...(known.includes((st.name || "").toLowerCase()) ? [] : [opt(st.name)]),          // e.g. a peg-colour name
+    ...custom.map(opt),
+    h("optgroup", { label: "── Rouech / Ruff Family ──" }, ...FAMILY_OPPONENTS.map(opt)),
+    h("optgroup", { label: "── Furry Friends ──" }, ...PET_OPPONENTS.map(opt)));
+  const lock = forcedLevel(st.name);                                 // Corey: Expert only
+  const skill = h("select.skill", { "aria-label": "Skill" },
+    ...DIFFICULTIES.map((d) => h("option", { value: d, selected: d === (lock || st.level), disabled: !!lock && d !== lock }, d)));
+  who.addEventListener("change", () => onPick(who.value, forcedLevel(who.value) || skill.value));
+  skill.addEventListener("change", () => onPick(who.value, skill.value));
+  return h("div.seat-row.open.edit", {}, seatPic(st), who, skill);
+}
+
+function seatList(seats, meIdx, editor = null) {
   return h("div.seat-list", {}, ...seats.map((st, i) => {
+    if (editor && st.kind === "open") return editor(i);
     const tag = i === meIdx ? "You" : st.kind === "me" ? "Host" : st.kind === "guest" ? "Joined"
       : `Computer (${st.level || "Medium"}) unless someone joins`;
-    const pic = st.photo ? h("img.seat-pic", { src: st.photo, alt: "" })
-      : isPreset(st.name) ? h("img.seat-pic", { src: `assets/portraits/${encodeURIComponent(baseName(st.name))}.webp`, alt: "" })
-      : h("span.seat-pic.blank", {}, (st.name || "?").slice(0, 1).toUpperCase());
-    return h("div.seat-row." + st.kind, {}, pic, h("b", {}, st.name || "Open seat"), h("span", {}, tag));
+    return h("div.seat-row." + st.kind, {}, seatPic(st), h("b", {}, st.name || "Open seat"), h("span", {}, tag));
   }));
 }
 
@@ -215,7 +243,7 @@ export function playOnlineWindow(app, choices) {
 }
 
 function hostGame(app, choices) {
-  const s = app.saveChoices(choices);
+  let s = app.saveChoices(choices);
   const names = computerNames(s), levels = computerLevels(s, names);
   const seats = [{ kind: "me", name: app.playerName(), photo: app.store.photo(app.pid) || null }];
   names.forEach((nm, i) => seats.push({ kind: "open", name: nm, level: levels[i],
@@ -239,6 +267,19 @@ function hostGame(app, choices) {
     onPresence: (seat, connected) => { if (net.started) net.presence(seat, connected); },
   });
 
+  /** The host changed the computer opponent (and skill) in seat i before starting. */
+  const pickComputer = (i, name, level) => {
+    const st = net.room.seats[i];
+    if (!st || st.kind !== "open" || net.started) return;
+    const cpu = i - 1;                                                // computer 1 = seat 1
+    const cpuNames = [...s.cpu_names], lv = [...s.levels];
+    cpuNames[cpu] = name; lv[cpu] = forcedLevel(name) || level;
+    s = app.saveChoices({ ...s, cpu_names: cpuNames, levels: lv, difficulty: lv[0] });
+    Object.assign(st, { name, level: lv[cpu], photo: isPreset(name) ? null : app.store.opponentPhoto(baseName(name)) || null });
+    net.room.sendLobby();
+    render();
+  };
+
   const body = h("div.lobby");
   const start = h("button.deal", { type: "button", disabled: true, on: { click: () => startGame() } }, "Start game");
   const render = () => {
@@ -246,8 +287,8 @@ function hostGame(app, choices) {
     body.replaceChildren(
       h("p.room-code-label", {}, "Room code"), h("div.room-code", {}, net.code),
       h("p.hint", {}, "Tell the other players this code. They tap ", h("b", {}, "Play Online"), ", then ", h("b", {}, "Join a game"), "."),
-      seatList(net.room.seats, 0),
-      h("p.hint", {}, joined ? `${joined} joined.` : "Waiting for players to join...", " Empty seats are played by the computer players you picked."),
+      seatList(net.room.seats, 0, (i) => openSeatEditor(app, net.room.seats, i, (nm, lv) => pickComputer(i, nm, lv))),
+      h("p.hint", {}, joined ? `${joined} joined.` : "Waiting for players to join...", " Empty seats are played by the computer players shown - change who and how well they play until you start."),
       ...(linkName() ? [h("p.hint.link-name", {}, linkName())] : []),
       h("p.join-msg", {}, opened ? "" : "Opening the room..."),
       start);

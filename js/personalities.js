@@ -10,7 +10,7 @@ export const TRIGGER_AT = { five_played: 13, double_run: 8 };
 export const LUCKY_STREAK = 3;           // Grandpa: "luckiest person" once he's lost to you this many games running
 export const HIGH_HAND_BEHIND = 30;      // Grandpa: "High Hand at least" when behind by more than this...
 export const HIGH_HAND_OTHERS_PEG = 5;   // ...pegged nothing while the others pegged at least this, and has the high hand
-export const HIND_TIT_BEHIND = 10;       // Larry / Sue / Grandpa, 3-player only: last place and this far behind 2nd place
+export const HIND_TIT_BEHIND = 5;        // Larry / Sue / Grandpa, 3-player only: last place and MORE than this behind 2nd place
 export const SON_BEHIND = 35;            // Sue / Larry: losing to Corey by more than this
 export const CRAZY_FROM_HAND = 6;        // Grandma / Sue: "hold this crazy" once a game, never in the first 5 hands
 export const CRAZY_CHANCE = 0.3;         // ...a chance on each discard from hand 6
@@ -160,7 +160,7 @@ export class Personalities {
         for (let i = 0; i < e.n; i++) {
           if (!this.personality(i).hind_tit) continue;
           const mine = e.players[i].score, second = Math.min(...others(i).map((j) => e.players[j].score));
-          if (second - mine >= HIND_TIT_BEHIND) this._once(i, "hind_tit");
+          if (second - mine > HIND_TIT_BEHIND) this._once(i, "hind_tit");
         }
       }
     }

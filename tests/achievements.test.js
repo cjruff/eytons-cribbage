@@ -38,8 +38,13 @@ function fake({ n = 2, dealer = 1 } = {}) {
 }
 const play = (pi, prev, reasons) => ({ pi, card: 0, prev, seq: [], count: 10, pts: 0, reasons });
 
-test("list: 99 achievements; Pair-a-dice gone; renames; Diamond tier", () => {
-  assert.equal(ACHIEVEMENTS.length, 99);
+test("list: 103 achievements; Pair-a-dice gone; renames; Diamond tier", () => {
+  assert.equal(ACHIEVEMENTS.length, 103);
+  assert.equal(BY_ID.bad_luck_brian.name, "You Big Loser");
+  assert.deepEqual(BY_ID.agony.tiers, BY_ID.down_to_wire.tiers);
+  const ids = ACHIEVEMENTS.map((a) => a.id);
+  assert.equal(ids.indexOf("fifteen_win") + 1, ids.indexOf("thirty_win"));     // shown right above Thirty-Win
+  assert.deepEqual(BY_ID.double_run_freight.tiers, [1, 10, 50, 100]);
   assert.ok(!BY_ID.pair_a_dice);
   assert.equal(BY_ID.agony.name, "The Unthinkable");
   assert.equal(BY_ID.down_to_wire.name, "Ha, Ha... Suck it!");
@@ -325,7 +330,7 @@ test("Death Wish and Stocking the Pond: a pair of 5s in a crib", () => {
 
 test("Diamond everywhere: every multi-level achievement has 5 levels; R.I.P. Lemmy 1-5-10-25-50", () => {
   for (const a of ACHIEVEMENTS) {
-    assert.ok(a.tiers.length === 1 || a.tiers.length === 5, a.name);
+    assert.ok(a.tiers.length === 1 || a.tiers.length === 5 || a.id === "double_run_freight", a.name);   // Freight Train: 4 levels, by request
     for (let i = 1; i < a.tiers.length; i++) assert.ok(a.tiers[i] > a.tiers[i - 1], a.name);
   }
   assert.deepEqual(BY_ID.lemmy.tiers, [1, 5, 10, 25, 50]);
@@ -526,4 +531,53 @@ test("Grandma / Sue / Grandpa: \"All even cards\" when anyone's zero hand or cri
   // an odd card (a Jack, an Ace...), or any points: nothing
   assert.deepEqual(run(["You", "Grandpa"], { pi: 0, kind: "hand", total: 0, cards: [card(2), card(4), card(8), card(11)] }), []);
   assert.deepEqual(run(["You", "Grandpa"], { pi: 0, kind: "hand", total: 2, cards: [card(2), card(2, 1), card(8), card(12)] }), []);
+});
+
+test("Dec 14 2026: Lame Hands, Double Run Train / Freight Train, Fifteen-Win, 2 Pump Chump", () => {
+  const show = (ev, pi, kind, total, runs = 0) => ev("show", { pi, kind, cards: [card(2), card(3), card(9), card(10)],
+    items: Array.from({ length: runs }, () => ["Run of 3", [], 3]), total, starter: card(13), base: total });
+  // Lame Hands: anyone's crib beats every hand
+  let { ev, m, e } = fake();
+  ev("round"); show(ev, 0, "hand", 8); show(ev, 1, "hand", 6); show(ev, 1, "crib", 9);
+  assert.equal(m.lame_hands, 1);
+  ev("round"); show(ev, 0, "hand", 8); show(ev, 1, "hand", 6); show(ev, 1, "crib", 8);   // a tie isn't higher
+  assert.equal(m.lame_hands, 1);
+  // Double run trains: your hand, hands in a row
+  ({ ev, m } = fake());
+  for (let k = 0; k < 2; k++) { ev("round"); show(ev, 0, "hand", 8, 2); }
+  ev("round"); show(ev, 0, "hand", 4, 1);                                  // streak broken
+  for (let k = 0; k < 6; k++) { ev("round"); show(ev, 0, "hand", 8, k % 2 ? 2 : 4); }
+  assert.equal(m.double_run_train, 1);
+  assert.equal(m.double_run_freight, 1);
+  // Fifteen-Win
+  let award;
+  ({ ev, m, e, award } = fake());
+  ev("round"); e.players[0].score = 119;
+  ev("play", { pi: 0, card: card(5), prev: [card(10)], seq: [card(10), card(5)], count: 15, pts: 2, reasons: ["Fifteen for 2"] });
+  award(0, 2);
+  assert.equal(m.fifteen_win, 1); assert.ok(!m.thirty_win);
+  // 2 Pump Chump: all your cards, opponent one card, and you got only a Go point
+  const chump = (goPts, pegPts = 0) => {
+    const f = fake();
+    f.ev("round");
+    f.ev("play", play(1, [], []));
+    for (let k = 0; k < 4; k++) f.ev("play", play(0, [1], []));
+    if (pegPts) f.award(0, pegPts, "peg");
+    if (goPts) f.award(0, goPts, "go");
+    f.ev("pegdone");
+    return f.m.two_pump_chump || 0;
+  };
+  assert.equal(chump(1), 1);
+  assert.equal(chump(0), 0);              // nothing at all
+  assert.equal(chump(1, 2), 0);           // pegged other points too
+});
+
+test("hind tit: only when trailing 2nd place by more than 5", () => {
+  for (const [scores, says] of [[[40, 34, 29], false], [[40, 35, 29], true], [[40, 35, 30], false]]) {
+    const said = [];
+    const e = voiceGame(["You", "Larry", "Sue"], scores);
+    const v = new Personalities(e, (pi, l) => said.push(`${e.players[pi].name}: ${l}`));
+    v.onEvent("award", { pi: 0, pts: 2, kind: "peg" });
+    assert.equal(said.some((x) => x.endsWith("hind tit!")), says, String(scores));
+  }
 });

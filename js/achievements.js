@@ -59,6 +59,8 @@ export const ACHIEVEMENTS = [
   A("almost_perfect", "Almost Perfect", H, "Score a 28-point hand", "hands_28", [1, 2, 3, 5, 10], null, ""),
   A("fifteen_fanatic", "Fifteen Fanatic", H, "Score 10+ points from fifteens in one hand", "hands_fifteens10", [1, 10, 25, 50, 100], null, ""),
   A("run_wild", "Run Wild", H, "Score 12+ points from runs in one hand", "hands_runs12", [1, 5, 15, 30, 50], null, ""),
+  A("double_run_train", "Double Run Train", H, "Score a double run in your hand 3 hands in a row", "double_run_train", [1, 25, 50, 100, 250], null, ""),
+  A("double_run_freight", "Double Run Freight Train", H, "Score a double run in your hand 5 hands in a row", "double_run_freight", [1, 10, 50, 100], null, ""),
   A("double_play", "Double Play", H, "Score 12+ in both your hand and your crib in one deal", "double_plays", [1, 3, 10, 25, 50], null, ""),
   A("loneliest", "One Is the Loneliest Number", H, "Score exactly 1 point in your hand or crib", "one_point", [1, 25, 50, 100, 250], null, ""),
   A("crib_starter", "Crib Starter", C, "Score points in your crib", "cribs_scored", [1], "Diamond", ""),
@@ -68,6 +70,7 @@ export const ACHIEVEMENTS = [
   A("crib_monster", "Crib Monster", C, "Score a 24+ point crib", "cribs_24", [1, 2, 3, 5, 10], null, ""),
   A("generous_opponent", "Generous Opponent", C, "Receive a crib worth 15+ points", "cribs_15", [1, 5, 15, 30, 50], null, ""),
   A("gift", "The Gift That Keeps Giving", C, "Give an opponent a crib worth 15+ points", "opp_cribs_15", [1, 5, 15, 30, 50], null, ""),
+  A("lame_hands", "Lame Hands", C, "The highest count of a deal comes from someone's crib, not a hand", "lame_hands", [1, 50, 100, 250, 500], null, ""),
   A("crib_denial", "Crib Denial", C, "An opponent's crib scores zero", "opp_cribs_0", [1, 10, 50, 100, 250], null, ""),
   A("ballsy", "Ballsy Move", C, "Put a 5 in someone else's crib", "ballsy", [1, 25, 50, 100, 250], null, ""),
   A("death_wish", "Death Wish", C, "Put a pair of 5s in someone else's crib", "death_wish", [1, 25, 50, 100, 250], null, ""),
@@ -76,6 +79,7 @@ export const ACHIEVEMENTS = [
   A("fifteen_two", "Fifteen Two", P, "Peg a count of 15", "peg_fifteens", [1, 50, 250, 1000, 2500], null, ""),
   A("fifteen_four", "Fifteen Four", P, "Peg 15 for 4 (fifteen plus a pair)", "peg_fifteen_fours", [1, 5, 25, 50, 100], null, ""),
   A("pair_royal", "Pair Royal", P, "Peg 6 for three of a kind", "peg_pair_royals", [1, 5, 25, 50, 100], null, ""),
+  A("fifteen_win", "Fifteen-Win", P, "Win the game by pegging 15 in the play", "fifteen_win", [1, 25, 50, 100, 250], null, ""),
   A("thirty_win", "Thirty-Win", P, "Win the game by pegging 31 in the play", "thirty_win", [1, 25, 50, 100, 250], null, ""),
   A("how_to_peg", "Now That Is How To Peg", P, "Make 31 by playing the 3rd Ace in a row (8 points)", "peg_aces31_3", [1, 10, 25, 50, 100], null, ""),
   A("really_how_to_peg", "Now That Is *Really* How To Peg", P, "Make 31 by playing the 4th Ace in a row (14 points)", "peg_aces31_4", [1, 10, 25, 50, 100], null, ""),
@@ -92,7 +96,7 @@ export const ACHIEVEMENTS = [
   A("good_start", "Off to a Good Start", P, "Peg 6+ points in the first play of the game", "good_start", [1, 25, 50, 100, 250], null, ""),
   A("go_ahead", "Go Ahead Without Me", P, "Peg nothing in the first play of the game while an opponent pegs 6+", "go_ahead", [1, 5, 10, 25, 50], null, ""),
   A("eat_my_dust", "Eat My Dust", P, "Peg 6+ in the first play of the game while your opponents peg nothing", "eat_my_dust", [1, 5, 10, 25, 50], null, ""),
-  A("two_pump_chump", "2 Pump Chump", P, "Play all your cards in a hand's play while your opponents play only one card each", "two_pump_chump", [1, 25, 50, 100, 250], null, ""),
+  A("two_pump_chump", "2 Pump Chump", P, "Play all your cards in a hand's play while your opponents play only one card each, and only get a Go point out of it", "two_pump_chump", [1, 25, 50, 100, 250], null, ""),
   A("wait_here", "I'll Wait Here", P, "Peg nothing in a hand's play while an opponent pegs 7+", "wait_here", [1, 25, 50, 100, 250], null, ""),
   A("wait_there", "You Wait There", P, "Peg 7+ in a hand's play while your opponents peg nothing", "wait_there", [1, 25, 50, 100, 250], null, ""),
   A("fast_game", "Gonna Be a Fast Game", P, "You and your opponents peg 16+ points between you in one hand's play", "fast_game", [1, 25, 50, 100, 250], null, ""),
@@ -101,7 +105,7 @@ export const ACHIEVEMENTS = [
   A("his_heels", "His Heels!", D, "Score 2 for His Heels", "heels", [1, 10, 25, 50, 100], null, "Silver = Jack of All Trades"),
   A("jackpot", "Jackpot", D, "The starter turns your hand into 20+ (adding 10+ itself)", "jackpots", [1, 3, 10, 25, 50], null, ""),
   A("dealers_delight", "Dealer's Delight", D, "Score 20+ in hand + crib in one deal as dealer", "dealer_20", [1, 10, 25, 50, 100], null, ""),
-  A("bad_luck_brian", "Bad Luck Brian", D, "Score zero in both your hand and your crib in the same deal", "zero_both", [1], "Diamond", ""),
+  A("bad_luck_brian", "You Big Loser", D, "Score zero in both your hand and your crib in the same deal", "zero_both", [1], "Diamond", ""),
   A("lucky_seven", "Lucky Seven", D, "Seven 10+ point hands in a row", "best_ten_streak", [7], "Diamond", ""),
   A("easy_street", "Easy Street", L, "Win 10 games on Easy", "wins_Easy", [10], "Diamond", ""),
   A("intermediate", "Intermediate Player", L, "Win 25 games on Medium", "wins_Medium", [25], "Diamond", ""),
@@ -122,7 +126,7 @@ export const ACHIEVEMENTS = [
   A("game_of_thrones", "Game of Thrones", X, "Hold all four Queens or all four Kings in your hand or your crib (not counting the starter)", "four_royals", [1], "Diamond", ""),
   A("devils_play", "The Devil's Play", X, "6-6-6 is played in a row during the play (by anyone)", "devils_play", [1, 10, 25, 50, 100], null, ""),
   A("lemmy", "R.I.P. Lemmy", X, "The Ace of Spades is turned as the starter", "ace_spades_starter", [1, 5, 10, 25, 50], null, ""),
-  A("agony", "The Unthinkable", X, "Lose by exactly 1 point, with 120 points yourself", "agony", [1], "Diamond", ""),
+  A("agony", "The Unthinkable", X, "Lose by exactly 1 point, with 120 points yourself", "agony", [1, 3, 5, 10, 25], null, ""),
   A("down_to_wire", "Ha, Ha... Suck it!", X, "Win by exactly 1 point, leaving your opponent on 120", "win_by_1", [1, 3, 5, 10, 25], null, ""),
 ];
 export const BY_ID = Object.fromEntries(ACHIEVEMENTS.map((a) => [a.id, a]));
@@ -170,7 +174,7 @@ export class AchievementTracker {
     this.engine = engine;
     this.fn = (ev, d) => this.onEvent(ev, d);
     engine.observers.push(this.fn);
-    this.game = { max_deficit: 0, over: false, rounds: 0, aheadLate: false, behindLate: false, wonOnGo: false };
+    this.game = { max_deficit: 0, over: false, rounds: 0, aheadLate: false, behindLate: false, wonOnGo: false, dblRuns: 0 };
     this.round = {};
     this.newThisGame = [];
   }
@@ -205,7 +209,7 @@ export class AchievementTracker {
     this.game.rounds += 1;
     // Run Forrest, Run!: more than 30 once the first hand (play, hand and crib) has been counted
     if (this.game.rounds === 2 && e.players[e.human].score > 30) this.inc("run_forrest");
-    this.round = { hand: null, crib: null, heels: 0, peg: e.players.map(() => 0), played: e.players.map(() => 0), go: false, chain: 0, chainWho: new Set(), chainCounted: false };
+    this.round = { hand: null, crib: null, heels: 0, hands: [], peg: e.players.map(() => 0), goPts: e.players.map(() => 0), played: e.players.map(() => 0), go: false, chain: 0, chainWho: new Set(), chainCounted: false };
   }
 
   /** Cut for deal decided: Low Rider = you cut an Ace and won the deal. */
@@ -228,10 +232,12 @@ export class AchievementTracker {
       if (me === 0 && best >= 6) this.inc("go_ahead");                       // Go Ahead Without Me
       if (me >= 6 && others.every((v) => v === 0)) this.inc("eat_my_dust");   // Eat My Dust (the opposite)
     }
-    // 2 Pump Chump: you laid every card you kept, each opponent got only one down (or none)
+    // 2 Pump Chump: you laid every card you kept, each opponent got only one down (or none),
+    // and all you pegged for it was a single Go point
     const played = r.played || [];
     const mine = (e.players[e.human].kept || []).length;
-    if (mine && (played[e.human] || 0) >= mine && played.every((n, i) => i === e.human || (n || 0) <= 1)) this.inc("two_pump_chump");
+    const goOnly = me === 1 && (r.goPts || [])[e.human] === 1;
+    if (mine && goOnly && (played[e.human] || 0) >= mine && played.every((n, i) => i === e.human || (n || 0) <= 1)) this.inc("two_pump_chump");
     if (me === 0 && best >= 7) this.inc("wait_here");
     if (me >= 7 && others.every((v) => v === 0)) this.inc("wait_there");
     if (r.peg.reduce((t, v) => t + v, 0) >= 16) this.inc("fast_game");       // Gonna Be a Fast Game
@@ -256,6 +262,7 @@ export class AchievementTracker {
   _ev_play(e, { pi, card, prev, seq, count, pts, reasons }) {
     if (this.round.played) this.round.played[pi] += 1;
     this.round.made31 = count === 31 ? pi : null;           // for Thirty-Win
+    this.round.made15 = count === 15 ? pi : null;           // for Fifteen-Win
     if (RANK[card] === 6 && seq && sameRankTail(seq) === 3) this.inc("devils_play");     // The Devil's Play
     this._baton(e, pi, prev, reasons);
     if (pi !== e.human) return;
@@ -299,6 +306,7 @@ export class AchievementTracker {
     const hp = e.players[e.human];
     if (this.round.peg && (kind === "peg" || kind === "go")) {
       this.round.peg[pi] += pts;
+      if (kind === "go" && this.round.goPts) this.round.goPts[pi] += pts;
       if (kind === "go") {
         const lastCard = e.players.every((p) => !p.pegHand.length);
         if (!lastCard) this.round.go = true;                  // "Go for 1": somebody couldn't play
@@ -321,12 +329,16 @@ export class AchievementTracker {
     this.game.max_deficit = Math.max(this.game.max_deficit, lead - hp.score);
     if (e.winner !== null && !this.game.over) {
       if (e.winner === e.human && pi === e.human && kind === "peg" && this.round.made31 === pi) this.inc("thirty_win");
+      if (e.winner === e.human && pi === e.human && kind === "peg" && this.round.made15 === pi) this.inc("fifteen_win");
       this.game.over = true;
       this._gameOver(e, kind);
     }
   }
 
   _ev_show(e, { pi, kind, cards, items, total, starter, base }) {
+    // Lame Hands: the crib (anyone's) out-counts every hand of the deal
+    if (kind === "hand" && this.round.hands) this.round.hands.push(total);
+    if (kind === "crib" && this.round.hands && this.round.hands.length && total > Math.max(...this.round.hands)) this.inc("lame_hands");
     if (kind === "crib" && pi !== e.human) {
       if (total >= 15) this.inc("opp_cribs_15");
       if (total === 0) this.inc("opp_cribs_0");
@@ -345,6 +357,11 @@ export class AchievementTracker {
       if (total === 28 || total === 29) this.inc(`hands_${total}`);
       if (fifteens >= 10) this.inc("hands_fifteens10");
       if (runs >= 12) this.inc("hands_runs12");
+      // Double Run Train / Freight Train: a double run (or better) in your hand, hands in a row
+      const runSets = items.filter(([lbl]) => lbl.startsWith("Run")).length;
+      this.game.dblRuns = runSets >= 2 ? (this.game.dblRuns || 0) + 1 : 0;
+      if (this.game.dblRuns === 3) this.inc("double_run_train");
+      if (this.game.dblRuns === 5) this.inc("double_run_freight");
       if (total >= 20 && total - base >= 10) this.inc("jackpots");
       const ranks = [...cards, starter].map((c) => RANK[c]);
       if (ranks.some((r) => ranks.filter((x) => x === r).length === 4)) this.inc("four_kinds");
@@ -360,7 +377,7 @@ export class AchievementTracker {
       for (const th of [15, 20, 24]) if (total >= th) this.inc(`cribs_${th}`);
       this.round.crib = total;
       if (total === 1) this.inc("one_point");
-      if (this.round.hand === 0 && total === 0) this.inc("zero_both");      // Bad Luck Brian
+      if (this.round.hand === 0 && total === 0) this.inc("zero_both");      // You Big Loser
       const h = this.round.hand || 0;
       if (h >= 12 && total >= 12) this.inc("double_plays");
       if (e.dealer === e.human && h + total + (this.round.heels || 0) >= 20) this.inc("dealer_20");

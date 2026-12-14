@@ -386,6 +386,10 @@ details.install li.here { color: #1b1b1b; }
 .seat-row.guest, .seat-row.me { border-color: #d9b04d; }
 .seat-pic { width: 36px; height: 36px; border-radius: 50%; object-fit: cover; object-position: 50% 28%; flex: none; border: 2px solid #efe6d2; background: #efe6d2; }
 .seat-pic.blank { display: flex; align-items: center; justify-content: center; background: #c2563f; color: #fff; font-weight: 700; box-sizing: border-box; }
+.seat-row.edit .opp-pick { flex: 1; min-width: 0; font-size: 15px; padding: 4px 6px; border-radius: 6px; }
+.seat-row.edit .skill { width: 104px; flex: none; font-size: 15px; padding: 4px 6px; border-radius: 6px; }
+.seat-row.edit select { background: #0d3323; color: #efe9d8; border: 1px solid #9a7748; }
+.seat-row.edit select option, .seat-row.edit select optgroup { background: #fbf7ea; color: #222; }
 .join-msg { min-height: 1.2em; color: #f4c542; font-size: 14px; }
 .lost-count { font-size: 18px; font-weight: 700; color: #f4c542; text-align: center; }
 #netToast { position: fixed; top: calc(42px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); z-index: 9999; display: flex; flex-direction: column; gap: 6px; align-items: center; pointer-events: none; }
